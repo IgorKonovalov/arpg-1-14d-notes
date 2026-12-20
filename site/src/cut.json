@@ -22,6 +22,10 @@
       "label": "The running game"
     },
     {
+      "slug": "client",
+      "label": "Client and media"
+    },
+    {
       "slug": "reference",
       "label": "Reference"
     },
@@ -104,6 +108,10 @@
     {
       "slug": "spec-net",
       "label": "Spec: In-game messages"
+    },
+    {
+      "slug": "spec-client",
+      "label": "Spec: Client presentation, UI and audio"
     }
   ]
 }

@@ -572,9 +572,9 @@ F5a. UnitCorpseColl(u, arg):                                      [I] the steps 
 ```
 
 - [I] **F5a's last call marks nothing.** `PathSnapToTileCentre(path)` sets the point to the middle of its subtile (the path's whole coordinates are subtiles; the name's "tile" is loose), `x = (path.x & 0xFFFF0000) + 0x8000` and
-  `y` likewise, through `PathSetPoint`. That stores the point, recomputes the `>> 11` fields `+0x08`, `+0x0C` and, when the path has its unit and flag 1, calls
+  `y` likewise, through `PathSetPoint`. That stores the point, recomputes the `>> 11` fields `+0x08`, `+0x0C` (via `SubtileToIso`: `*x = (x - y) >> 1`, `*y = (x + y) >> 2`, pure arithmetic with no grid access) and, when the path has its unit and flag 1, calls
   `PathRoomUpdate`, which does nothing while the point's whole coordinates are inside the current room's rectangle and otherwise looks the room up and
-  relinks the unit. None of the three calls a grid mark, unmark or clear; the "marked" of `RoomUnitAddMarked` is the frame's unit-list mark. So the call
+  relinks the unit. None of these calls a grid mark, unmark or clear; the "marked" of `RoomUnitAddMarked` is the frame's unit-list mark. So the call
   changes only the fraction of the corpse's position to one half and leaves the whole coordinates the cells were just written around: it moves no cell
   and, in practice, no room, since a room change needs a point outside the rectangle the unit was in. Not followed: the three room-list callees. No game ran.
 
@@ -584,7 +584,7 @@ F5a. UnitCorpseColl(u, arg):                                      [I] the steps 
   mode 0 on, not only at mode 12. The drop follows (`MonDeathDrop`). All 1 527 corpse-mark lines at that call
   hold the full 3×3 in the 5×5 at the callee's return, centre included (616 exactly those 9 cells, 911 with further corpse cells of
   neighbours), 1 505 in mode 0 and 22 in mode 12; none holds only the plus. These are lines, not deaths; the site reached 277 at
-  most in a game, under the cap of 300. The record keeps its mask and pattern: the 22 mode-12 lines hold mask `0x100` at the return, and
+  most in a game, under the cap of 300. The record keeps its mask and pattern: all 1 527 lines hold mask `0x100` (`1 103` pattern 1, `423` pattern 2, `1` pattern 3), and
   section 13 of the second path run's check finds 1 474 distinct mode-12 monsters of the unit lists with the 3×3, mask `0x100` and pattern 1, 2 or 3.
 - [I] **Server's copy, the second route to the same test.** The start of mode 12 calls `MonDeathCorpseMark` unless the
   unit is already in mode 0. That the 22 mode-12 lines came this way follows from the mode: a line does not hold the caller's return.
@@ -639,20 +639,7 @@ F5a. UnitCorpseColl(u, arg):                                      [I] the steps 
   | types 3 and above | `f` is not read | `f` is not read |
 - [I] **Server's copy, a dead player.** Player death calls `UnitCorpseColl(unit, 1)`: F5a's second branch, the 3×3. The call did
   not fire.
-- [I] **Server's copy, the 3×3 has no paired clear.** `UNIT_CollUnmark` clears the record's pattern and mask, which are still the live ones, and
-  `UnitReviveColl`, which acts only when the mask is `0x8000`, has only client callers. No routine read calls a clear with
-  `0x8000`: the direct callers of `COLL_RectClearWH` are `UNIT_CollUnmarkRect` and `UNIT_CollUnmark`'s object branch, and the pattern
-  unmarks are reached with the unit's own mask, which is `0x100` on such a corpse. So the cells
-  outlast the corpse until the grid is rebuilt; this is the likely source of the 26 034 differing `0x8000` cells of the predicted grid on
-  the second path run.
-- [I] **Server's copy, a revival.** The corpse of a server death keeps mask `0x100`, so `UnitReviveColl`, whose callers are the client's in any case, does not meet it. The server routine read is `MonReviveInPlace`
-  (self-resurrect, start 61; Resurrect, do 97): for a monster with a room it sets mask `0x100` (`PATH_SetMarkMask`), runs
-  `PathPatternRefresh` (`UNIT_CollUnmark(unit, 1)`, the pattern from size, `UNIT_CollMark`) and then `COLL_PatternMark` with that pattern and `0x100`. `SkillReviveDo` and `SkillDo58Revive` also call `PathPatternRefresh`. Nothing in these routes clears the 3×3 of
-  `0x8000`, so it stays after a revival by them. That holds for a record at mask `0x100`. A monster re-created or relocated dead holds mask `0x8000` at pattern 5, and `PATH_SetMarkMask` unmarks
-  under the old mask first, so this routine takes that plus off and a re-created monster keeps the 3×3's four corners. `MonSetMode` is not given as a route: it calls `UNIT_CollMark` only when `UnitIsDead` is 0,
-  before its handler call, and where the mode word is written was not located, so how a dead-to-alive mode set meets that test is not stated. Not
-  followed: `MERC_Resurrect`, `AiFetishReviveCb`, `Pkt41Resurrect`, `SkillSt21Revive`, and the revive routines' callees `QUESTS_LevelHookMonster` and two unnamed ones.
-  No server revival with its grid is logged.
+- [I] **Server's copy, clearing the 3×3 and server revival routes.** `UnitReviveColl` acts only at path mask `0x8000` and has `2` direct callers, both client code, so a normal server corpse keeping mask `0x100` never meets it. Across the pinned image, every direct call to `COLL_PlusClear` (`6` sites), `COLL_CellClear` (`3` sites), and `COLL_Square3Clear` (`3` sites) lies inside `COLL_SizeUnmark` (`9` direct sites: `7` in `D2Common` using path/caller mask and `2` in `D2Game` pushing `0x40`) and `COLL_PatternUnmark` (`23` direct sites: `8` in `D2Common` using `path+0x4C`, `13` pushing `0x80`/`0x100`/`0x1000`, and **exactly `2` server sites pushing `0x8000`**); `COLL_RectClearWH` has `2` direct sites (unit/object mask). Server revival routes therefore split into two groups (direct calls only; no server revival with its grid is logged).
 - [I] **What this changes for the population pass:** nothing as far as read. `0x8000` is in no spawn mask (§ D) and in no immediate move mask scanned: among the
   immediates that reach a path's move mask through `PathSetCollMask` (19 direct calls) or a store at `+0x50` (34, most in unrelated records), 0 of 53 hold it, nor do the
   monsters' masks `0x1804`, `0x3401`, `0x3C01`, `0x0804`. A mask built in a register or read from a table was not scanned.

@@ -14,12 +14,14 @@ behaviour in our own words. See [About](about/).
 
 ## What is here
 
-The topic pages and a glossary, in plain prose with small worked numbers, tables and diagrams. Each page says in
-words how sure we are of what it states; [How to read the tags](reading-the-tags/) explains the wording.
+The site holds two layers of documentation, plus a glossary and a quirks catalogue: plain-prose topic pages with small
+worked numbers, tables, diagrams and interactive illustrations, and detailed subsystem specifications with step-by-step
+rules and pseudocode. Each page says in words how sure we are of what it states;
+[How to read the tags](reading-the-tags/) explains the wording.
 
-Some pages mention the project's detailed specifications. Those are not part of this site yet, so the mentions are
-plain text without a link. This site is also a simplified edition: where a passage could not be published as written,
-it was left out. [About](about/) says what that means, and how the diagrams and animations are drawn.
+This site is a simplified, redacted edition of the working documentation: internal notes, binary addresses and passages
+that could not be published as written are left out, and links to pages outside this site appear as plain text.
+[About](about/) says what that means, and how the diagrams and animations are drawn.
 
 ## Where to start
 
@@ -61,6 +63,12 @@ order, or jump to the topic you need. The [Glossary](reference/glossary/) explai
 - [Monster AI](running/monster-ai/)
 - [The server frame](running/server-frame/)
 - [In-game messages: how client and server talk](running/messages/)
+
+### Client and media
+
+- [Client visuals: sprites, overlays, effects and world rendering](client/visuals/)
+- [Client audio: sound engine, spatial mixer, music and NPC speech](client/audio/)
+- [Client interface: tooltips, automap, UI panels and movement prediction](client/interface/)
 
 ### Reference
 

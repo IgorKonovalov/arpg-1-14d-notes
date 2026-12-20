@@ -1,19 +1,20 @@
 ---
-title: "In-game messages: client-to-server requests and server-to-client updates"
+title: "Network layer: offline LAN wire framing and in-game messages"
 sidebar:
   order: 1
 ---
 
 ## Purpose
 
-Once a client has joined a game, every player action reaches the server as a client-to-server (C2S) message in `0x01..0x66` (`103` table slots `0x00..0x66` in `g_SrvPacketTable`), and every world, unit, item, stat, state, quest, or roster update reaches the client as a server-to-client (S2C) message in `0x00..0xAE` (`175` table slots in `g_ClientPktHandlers`). The C2S table defines the server simulation's complete external input surface between ticks; the S2C side defines the framing, wire codecs, and two-stage dispatch that a compatible client or replay decoder consumes.
+The network subsystem covers two layers: the offline LAN TCP/IP port-4000 wire framing, static Huffman compression, and pre-game join / `.d2s` transfer handshake, and the decompressed **in-game message layer**. Once a client has joined a game, every player action reaches the server as a client-to-server (C2S) message in `0x01..0x66` (`103` table slots `0x00..0x66` in `g_SrvPacketTable`), and every world, unit, item, stat, state, quest, or roster update reaches the client as a server-to-client (S2C) message in `0x00..0xAE` (`175` table slots in `g_ClientPktHandlers`). The C2S table defines the server simulation's complete external input surface between ticks; the S2C side defines the framing, wire codecs, and two-stage dispatch that a compatible client or replay decoder consumes.
 
-This page is the subsystem map; the full pipelines, wire codecs, and complete `103`-slot C2S and `175`-slot S2C catalogues are in [messages.md](../messages/).
+This page is the subsystem map; the wire framing and handshake live in [framing.md](../framing/) and the full in-game catalogues live in [messages.md](../messages/).
 
 ## Files
 
 | File | Covers |
 |---|---|
+| [framing.md](../framing/) | Offline LAN TCP/IP port-4000 listener and joiner reachability probe; static 256-symbol canonical Huffman codec; `0xF0`-threshold 1-/2-byte S2C outer framing, raw bypasses (`AF 01`, loopback, `flags == 2`) and raw uncompressed C2S; queue-0 C2S (`0x67..0x70`) and system S2C (`0xAF..0xB4`); `.d2s` upload (`0x6C`) and save-back (`0xB3`), `0xB4` refusal codes, `client->state` `0→1→2→3→4` hand-off and `C2S 0x69` clean leave |
 | [messages.md](../messages/) | C2S sizing, framing, queue-1 drain and mode-gated dispatch (`0x00..0x66`, 103 slots); S2C `0x208`-byte batching, flushing, loopback/stream framing and two-stage `f0`/`f2` client dispatch (`0x00..0xAE`, 175 slots); bit-packed and variable-length wire codecs (`0x16`, `0x18`, `0x26`, `0x3E`, `0x4F`, `0x5B`, `0x94`, `0x95`, `0x96`, `0x9C`, `0x9D`, `0xA8`, `0xAA`, `0xAC`); worked examples and reimplementation notes |
 
 Not covered here: what each server handler or client subsystem does after message dispatch (owned by the target specs
@@ -80,6 +81,14 @@ flowchart TD
 - [C] **Stream-critical wire padding in `S2C 0x3E`.** `SendItemStat3E`
   frames `pkt[1]` bytes (`7..16`) for its 5-field bitstream yet always pushes `34` bytes to `ClientQueuePacket`,
   emitting `34 - pkt[1]` trailing 1-byte `0x00` no-op packets (`3` calls + `81` trailing `0x00` packets).
+- [C] **Offline LAN TCP/IP wire framing, static Huffman compression, and port-4000 handshake.** Over TCP port `4000`,
+  `NetSendToClient` sends initial `{0xAF, 0x01}` raw and wraps every subsequent S2C batch in
+  a 1-byte (`< 0xF0`, `2..239`) or 2-byte big-endian (`>= 0xF0`, `241..1034`; `240` never emitted) length header plus
+  MSB-first static 256-symbol canonical Huffman compression (`g_NetHuffBitLens`, no EOS symbol), while
+  C2S travels raw (`396/396` S2C frames / `12,170` wire B and `99` C2S packets / `3,854` wire B decoded with `0` errors
+). Pre-game queue-0 (`0x67..0x70`) and system S2C (`0xAF..0xB4`) handle the joiner's
+  empty TCP reachability probe, game creation/join, `.d2s` chunk upload (`0x6C`) and save-back (`0xB3`), `client->state`
+  `0→1→2→3→4` hand-off, and clean exit (`0x69`: `0xB3 → 0xB0 → 0x05 0x06 → DISC`).
 - [I] **Registry-gated `S2C 0x16` trailing pad.** When `"PlayerPos"` (`g_SrvSendPlayerPosFlag`) is
   enabled, `SendUnitsCoords16` sets `u16(pkt+1) = 9 × count + 13`, embedding
   `9` zeroed trailing pad bytes inside the `0x16` frame itself.

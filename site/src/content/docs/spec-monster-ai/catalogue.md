@@ -3377,7 +3377,7 @@ think:                                                                      [I]
 6. x ← Range(2·aip(4)) − aip(4) + t's x              ; draw, none when 2·aip(4) ≤ 0
    y ← Range(2·aip(4)) − aip(4) + t's y              ; draw, the same
 7. if FreeNearStep(UnitGetRoom(U), &(x, y), 2, 0x805, 3) = 0: Idle(15); return
-8. MonAiUseSkill(4, g_AiSpotterSkills[k], 0, x, y);  v1C ← T
+8. MonAiUseSkill(4, g_AiSpotterSkills[k], 0, x, y);  v1C ← T   ; g_AiSpotterSkills[0..4] = [287, 288, 303, 304, 305]
 ```
 
 - R126b. [C] The map up to its first observed callee, 3 boundaries: family `spotter`, 240 cases, 200 with a draw; controls `le`, `d0`, `cmp` and `self` (the strike point from the spotter's position) fail the 5, 123, 27 and 53 they separate. Equality met at `aip(2) − T + v1C > 0` 18 times, `v18 > 0` 17.
@@ -3397,12 +3397,12 @@ init: ret 4                                                    [C]
      if melee: SetModeAtUnit(4, t);  Delay(aip(1)); return
      if dist < aip(3) and chance(2): Ovr(0, 100, 0);  RunToUnit(t); return
 3. a ← step();  b ← step()                              ; two inline steps, u32 low words
-   if WalkPt(X + a mod 20 − 40, Y + b mod 20 − 10): return
+   if WalkPtStop(X + a mod 20 − 40, Y + b mod 20 − 10): return
 4. a ← step();  b ← step();  c ← step()                 ; three more
    s ← 1 when a's low bit is set, else −1
-   if WalkPt(X + b mod 20 − 10, Y + c mod 20 − 10 − 30·s): return
+   if WalkPtStop(X + b mod 20 − 10, Y + c mod 20 − 10 − 30·s): return
 5. a ← step();  b ← step()                              ; two more
-   if WalkPt(X + a mod 20 − 10, Y + b mod 20 − 10 + 30·s): return
+   if WalkPtStop(X + a mod 20 − 10, Y + b mod 20 − 10 + 30·s): return
 6. Idle(15)
 ```
 
@@ -3505,10 +3505,11 @@ ancientbarb2 (class 541): 1 the edge limit; 2 A1's chance; 3 the self skill's ch
 
 ancientbarb3 (class 542): 1 the edge limit; 2 the skill's chance; 3 A1/A2's chance:   [I]
 1. the pick;  none: Idle(25); return
-2. if Skill1 > 0 and e < aip(1) and Range(100) < aip(2) and MonHasSkill: UseSeq(Skill1, t, 0, 0); return
-3. if not m: WalkZ(t);  Delay(10); return
-4. if D100() < aip(3): SetModeAtUnit(Range(2) ≠ 0 ? 4 : 5, t); return
-5. Idle(25)
+2. m ← InMeleeRange(U, t);  e ← UnitEdgeDistance(U, t)
+3. if Skill1 > 0 and e < aip(1) and Range(100) < aip(2) and MonHasSkill: UseSeq(Skill1, t, 0, 0); return
+4. if not m: WalkZ(t);  Delay(10); return
+5. if D100() < aip(3): SetModeAtUnit(Range(2) ≠ 0 ? 4 : 5, t); return
+6. Idle(25)
 ```
 
 - R133b. [C] The class jump, classes 540 (62 cases), 541 (61), 542 (39) and 78 others, each jump up to `HasState(U, 54)` or the pick's call, 7 boundaries: family `ancient`, 240 cases; no control separates it.
@@ -4066,7 +4067,7 @@ init:                                                         [I]
 
 think:                                                                     [I]
 1. if U lacks state 56:
-     MonAiInit(ctl, 0);  CancelEvents(2, 0);  UnitQueueEvent(U, 2, T + 1, 0, 0)
+     MonAiInit(ctl, 0);  CancelEvents(2, 0);  UnitQueueEvent(U, 2, T + 1, 0, 0); return
 2. if dist > (v14 ≠ 0 ? v14 : 30): Idle(10); return
 3. p: i32 ← 0
    if Velocity > 0 (i16): q ← Run·100 ÷ Velocity (i32, truncating);  if q ≥ 100: p ← min(q − 100, 120)

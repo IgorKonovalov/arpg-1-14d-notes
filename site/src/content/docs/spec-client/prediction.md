@@ -1,0 +1,206 @@
+---
+title: "Client movement prediction, local missile stepping and server reconciliation"
+sidebar:
+  order: 10
+---
+
+## Purpose
+
+Between server updates, the client advances local player movement, animations and client-local missiles at a fixed `40` ms (`25` Hz) tick cadence, mirrors the in-process server `DynamicPath` directly in single-player, unpacks bit-packed vitals and signed velocity deltas from `S2C 0x18`, `0x95` and `0x96`, tests predicted positions against ping-scaled Chebyshev tolerances with squared-distance velocity lookahead in `ClientPosReconcile`, and reconciles desyncs without smooth interpolation via `C2S 0x5F` (`PlayerPosSync`) and `S2C 0x15` (`ReassignUnit`) hard teleports.
+
+Wall-clock OS sleep/vsync pacing stays out of scope while fixed `40` ms tick math, frame-skip caps, packet unpacking
+and reconciliation rules are specified.
+
+## Entry points
+
+| When | Function | Tag |
+|---|---|---|
+| Top-level `25` Hz frame loop, SP server lock & MP skip cap | `ClientMainFrame`, `ClientRunTicks`, `ClientAdvanceTimer`, `ClientSkipCapFromFps` | [C] `ClientSkipCapFromFps`, `g_ClientFrameMs = 40`; [I] `ClientMainFrame`, `ClientRunTicks`, `ClientAdvanceTimer` |
+| Single-player server mirror, local player step, stamina & unstuck | `ClientMirrorServerUnit`, `ClientPlayerUpdate`, `ClientPlayerStep`, `ClientCheckStaminaRun`, `ClientPlayerUnstuck` | [C] `ClientMirrorServerUnit`, `ClientPlayerStep`; [I] `ClientPlayerUpdate`, `ClientCheckStaminaRun`, `ClientPlayerUnstuck` |
+| Local missile creation & linear frame-1 double-step | `ClientMissileCreate`, `CltMissileDo`, `CltMissDo01Linear` | [C] `CltMissileDo`, `CltMissDo01Linear`; [I] `ClientMissileCreate` |
+| `S2C 0x18`, `0x95`, `0x96` unpackers & handlers | `UnpackPkt18Bits`, `CltPkt18LifeManaStam`, `UnpackPkt95Bits`, `CltPkt95LifeMana`, `UnpackPkt96Bits`, `CltPkt96WalkVerify` | [C] |
+| Position reconciliation & `S2C 0x15` hard teleport | `ClientPosReconcile`, `CltPkt15Reassign`, `ClientUnitSetPos`, `ScreenFadeIn500Ms`, `RemotePlayerSnap`, `PathTeleport` | [C] `ClientPosReconcile`, `CltPkt15Reassign`, `ClientUnitSetPos`, `ScreenFadeIn500Ms`; [I] `RemotePlayerSnap`, `PathTeleport` bodies |
+
+## Inputs
+
+### Tables
+
+| Anchor | Used for |
+|---|---|
+| `PlrMode.txt:Token`, `MonMode.txt:Token` | Player (`0..19`) and monster mode IDs governing movement stepping and Chebyshev tolerance tiers |
+| `Missiles.txt:Vel`, `Missiles.txt:Range`, `Missiles.txt:pCltDoFunc` | Client-local missile initial velocity (`× 75 ÷ 100`), range countdown and linear `CltDoFunc = 1` dispatch |
+
+### Runtime state
+
+| State | Type | Source |
+|---|---|---|
+| `g_ClientFrameMs` | `u32` (`40` ms) | Fixed `25` Hz simulation tick period |
+| `g_GameType` (`gameMode`) | `u32` | `0` = Single-Player (direct server `DynamicPath` mirror), `1` = Open Host, `>= 2` = Multiplayer client |
+| `g_CltStepFactor` | `i32` (`0`) | Has `0` writers in `Game.exe`; `PathVelocityStep` substitutes `0x400` (`1.0` full step) |
+| `g_ClientPing` | `u32` (ms) | Read by `ClientGetPing` to scale local-player reconciliation tolerances |
+| `g_ClientPlayerModeFlags` | `{i32 stepFlag, i32 animFlag, i32 endFlag}[20]` | Per-mode flags selecting `ClientPlayerStep` (`Walk 2`, `Run 3`, `TownWalk 6`, `Knockback 19`) and `UNIT_AnimAdvance` |
+
+### Constants
+
+| Name | Value | Anchor | Tag |
+|---|---|---|---|
+| Client frame period | `40` ms (`25` Hz) | `g_ClientFrameMs` | [C] |
+| `DecodeVel8` sign pivot | Strict `raw > 0x80` (`0x80 → +128`, NOT `-128`) | `CltPkt96WalkVerify` | [C] |
+| Local-player Chebyshev base tolerances & ping term | Neutral `3`, Run `7`, other `5`, plus `((g_ClientPing + 50) >> 7)` | `ClientPosReconcile` | [C] |
+| Velocity-lookahead Euclidean bound | Strict `distSq(cur, srv) < 100` (`< 10` subtiles) and `distSq(cur, pred) < distSq(cur, srv)` | `ClientPosReconcile` | [C] |
+| `S2C 0x15` black fade-in duration | `500` ms when `snap_mode != 0` on local player | `CltPkt15Reassign`, `ScreenFadeIn500Ms` | [C] |
+
+## Algorithm
+
+### A. `25` Hz tick loop, single-player server mirror, local stepping and missiles
+
+```
+A1. ClientMainFrame / ClientRunTicks / ClientSkipCapFromFps:
+  1. Fixed tick period g_ClientFrameMs = 40 ms (25 Hz, matching anim/timing).             [C] (g_ClientFrameMs)
+  2. Single-Player / Open Host (gameMode ∈ {0, 1}): ClientRunTicks executes one           [I]
+     in-process ServerGamesFrame(1) per client tick (1:1 locked).
+  3. Multiplayer (gameMode >= 2): ClientAdvanceTimer accumulates GetTickCount() deltas    [C] `ClientSkipCapFromFps`; [I] `ClientAdvanceTimer`
+     in 40 ms steps, capping catch-up ticks per rendered frame via:
+       skipCap(n: i32, fps: i32) ← (fps < 7 ? 1 : 0) + (n > 1 ? 1 : 0)
+                                 + (n > 9 ? 1 : 0) + (n > 19 ? 1 : 0) + (n > 29 ? 1 : 0)
+     (20/20 emulated cases; skip_cap_30 mutation fails 2.)
+
+A2. Single-player direct server mirror and local movement stepping:
+  1. When gameMode = 0, ClientMirrorServerUnit walks active server-owned player/monster   [C] live mirror; [I] MP divergence
+     units, resolves the in-process server unit, and directly copies its
+     DynamicPath coordinates, waypoints and mode onto the client unit (212 live frames).
+     True client-vs-server drift therefore occurs only when gameMode != 0.
+  2. ClientPlayerUpdate reads g_ClientPlayerModeFlags[mode]:                              [C] `ClientPlayerStep` & `g_CltStepFactor == 0` (g_CltStepFactor); [I] mode table & anim step (g_ClientPlayerModeFlags, UNIT_AnimAdvance)
+       - If stepFlag != 0 (Walk 2, Run 3, TownWalk 6, Knockback 19): ClientPlayerStep
+         calls shared PathStep(unit, g_CltStepFactor) (anim/movement).
+         Because g_CltStepFactor is permanently 0, PathVelocityStep substitutes 0x400
+         (1.0 full tick), matching server movement bit-for-bit (209 live steps).
+       - If animFlag != 0: advances frame via shared UNIT_AnimAdvance.
+  3. No client stamina drain simulation (ClientCheckStaminaRun):                          [I]
+       The client never decrements stat 10 locally; each tick it only checks
+       mode == 3 && STATS_GetUnitStat(plr, 10, 0) == 0 and downgrades Run (3) → Walk (2)
+       once server-synced stamina hits 0.
+  4. Neutral unstuck nudge (ClientPlayerUnstuck):                                         [I]
+       In Neutral (1) or TownNeutral (5), tests collision mask 0xC01; if blocked, finds
+       nearest free subtile and moves via ClientUnitSetPos.
+
+A3. Local client missile stepping and frame-1 double-step quirk:
+  1. ClientMissileCreate scales initial velocity by × 75 ÷ 100 (matching server 3/4).     [I]
+  2. Each tick CltMissileDo dispatches pCltDoFunc (client/effects), stepping              [C]
+     PathStep(m, 0x400) and decrementing remaining range.
+  3. Frame-1 double-step quirk (CltMissDo01Linear): for linear missiles owned by the      [C]
+     local player when gameMode ∈ {0, 1, 6, 8}, CltMissDo01Linear executes PathStep
+     TWICE on frame 1 (age == 1), placing the visual missile 1 tick ahead at launch
+     (12/12 live Fire Ball missiles; miss_no_double_step fails 12).
+```
+
+### B. `S2C 0x18`, `0x95` and `0x96` LSB-first bit unpacking and asymmetric `DecodeVel8`
+
+```
+B1. LSB-first bit layouts (after the 8-bit opcode byte; net/messages):                    [C]
+  - S2C 0x18 (15 B): hp:15, mp:15, stam:15, hpReg:7, mpReg:7, x:16, y:16, vx:8, vy:8
+    (8/8 emulated, 2/2 live)
+  - S2C 0x95 (13 B): hp:15, mp:15, stam:15, x:16, y:16, vx:8, vy:8
+    (8/8 emulated, 86/86 live; unpack_95_16b_hp fails 54 live / 5 emulated)
+  - S2C 0x96 (9 B):  stam:15, x:16, y:16, vx:8, vy:8
+    (8/8 emulated, 6/6 live)
+
+B2. Asymmetric DecodeVel8 and handoff to ClientPosReconcile:                              [C]
+  1. Write stat 10 (stamina) ← stam << 8 (and hp << 8, mp << 8 on 0x18/0x95).
+  2. Decode signed 8-bit velocity using STRICT > 0x80 (NOT >= 0x80!):
+       velX: i32 ← (vx > 0x80) ? (vx - 256) : vx                                          ; raw 0x80 → +128, NOT -128! (vel8_signed_0x80 fails 2)
+       velY: i32 ← (vy > 0x80) ? (vy - 256) : vy
+       predX: u16 ← (u16)(srvX + velX)                                                    ; wraps mod 65 536
+       predY: u16 ← (u16)(srvY + velY)
+  3. Call ClientPosReconcile(localPlr, srvX, srvY, recMode = 0, predX, predY).
+```
+
+### C. `ClientPosReconcile` and `S2C 0x15` hard teleport
+
+```mermaid
+flowchart TD
+  A["ClientPosReconcile(unit, srvX, srvY, recMode, predX, predY)"] --> Z{"srvX == 0 or srvY == 0?"}
+  Z -->|yes| NOOP["Return (no-op)"]
+  Z -->|no| TH["Compute Chebyshev threshold thresh"]
+  TH --> CH{"|srvX - curX| <= thresh AND |srvY - curY| <= thresh?"}
+  CH -->|yes| VIS
+  CH -->|no| LA{"recMode == 0 AND predX > 0?"}
+  LA -->|yes| L2{"distSq(cur, srv) < 100 AND distSq(cur, pred) < distSq(cur, srv)?"}
+  L2 -->|yes| VIS["If curX != srvX AND curY != srvY: UnitSpriteOnScreen(cur) || UnitSpriteOnScreen(srv)"]
+  L2 -->|no| DESYNC["Desync"]
+  LA -->|no| DESYNC
+  VIS -->|"Same X or Y, or either on-screen"| ACC["Accept client position (no correction)"]
+  VIS -->|"Both X, Y differ AND both off-screen"| DESYNC
+  DESYNC --> LOC{"unit == g_ClientPlayer?"}
+  LOC -->|yes| C5F["Emit C2S 0x5F (curX, curY) — NO local teleport"]
+  LOC -->|"no, type == 0 (remote player)"| RSNAP["RemotePlayerSnap to (srvX, srvY)"]
+  LOC -->|"no, type != 0 (monster)"| MSNAP["PathTeleport to (srvX, srvY)"]
+```
+
+**No smooth position interpolation exists in `Game.exe`** (`[C]` `ClientPosReconcile`).
+
+Chebyshev threshold table (`pingTerm: u32 ← (u32)(g_ClientPing + 50) >> 7`, stepping `+1` at ping `78, 206, 334, 462` ms…; `[C]`, `44/44` emulated, `1 186/1 186` live, `rec_no_ping_term` fails `5`, `rec_force_zero_thresh` fails `8` live):
+
+| Condition | Chebyshev `thresh` (subtiles) | Notes |
+|---|---:|---|
+| `recMode == 1` (stop / knockback / skill-sync) | `10` | Ignores ping and lookahead |
+| `recMode == 2` (forced snap) | `0` | Any non-zero delta desyncs |
+| `recMode == 0`, local player, `mode == 1` (`Neutral`) | `3 + pingTerm` | Tightest local tolerance |
+| `recMode == 0`, local player, `mode == 3` (`Run`) | `7 + pingTerm` | Widest local tolerance |
+| `recMode == 0`, local player, all other modes (`Walk 2`, `TownWalk 6`, …) | `5 + pingTerm` | Default local movement tolerance |
+| `recMode == 0`, remote player (`unit != localPlr && type == 0`) | `15` | Fixed, ping-independent |
+| `recMode == 0`, monster (`type == 1`), `mode ∈ {3, 4, 5}` | `5` | Attack/cast/hurt |
+| `recMode == 0`, monster (`type == 1`), `mode ∈ {6..11}` | `7` | Sequence/run/skill |
+| `recMode == 0`, monster (`type == 1`), all other modes | `15` | Neutral/walk/other |
+
+```
+C1. ClientPosReconcile(unit, srvX: i32, srvY: i32, recMode: i32, predX: i32, predY: i32):
+  1. if srvX = 0 or srvY = 0 then return                                                  [C]
+  2. Compute thresh from table above using pingTerm ← (u32)(ClientGetPing() + 50) >> 7.
+  3. dx ← srvX - curX;  dy ← srvY - curY
+     ok ← (|dx| ≤ thresh and |dy| ≤ thresh)
+  4. Velocity-lookahead rescue (if not ok and recMode = 0 and predX > 0):                 [C]
+       dSrvSq: i32 ← dx×dx + dy×dy
+       dPredSq: i32 ← (predX - curX)² + (predY - curY)²
+       if dSrvSq < 100 and dPredSq < dSrvSq then ok ← true                                ; STRICT < 100 (dSrvSq == 100 fails; rec_lookahead_le_100 fails 2); predX == 0 disables rescue!
+  5. Off-screen override: if ok and curX ≠ srvX and curY ≠ srvY then:                     [C] up to OBS; [I] off-screen fallthrough
+       if not (UnitSpriteOnScreen(curX, curY) or UnitSpriteOnScreen(srvX, srvY)) then
+         ok ← false
+  6. If ok then return (accept client position; no smooth interpolation).
+  7. On desync:                                                                           [C] dispatch; [I] server SrvPkt5FPlayerPos & RemotePlayerSnap/PathTeleport bodies
+       - Local player: emit C2S 0x5F (PlayerPosSync) with client (curX, curY) via
+         SendC2S5WW — DO NOT teleport locally! The server (SrvPkt5FPlayerPos) either
+         accepts/walks toward (curX, curY) or replies with S2C 0x15.
+       - Remote player (type = 0): immediately call RemotePlayerSnap(unit, srvX, srvY).
+       - Monster (type ≠ 0): immediately call PathTeleport(unit, srvX, srvY).
+
+C2. S2C 0x15 (ReassignUnit, CltPkt15Reassign):                                            [C]
+  1. Unconditionally hard-teleports target unit to (srvX, srvY) via ClientUnitSetPos
+     (no distance threshold, no smoothing; 8/8 live s2c15_setpos).
+  2. When snap_mode != 0 (flash byte in net/messages) and target is the local player,
+     invokes ScreenFadeIn500Ms to run a 500 ms fade-from-black transition.
+```
+
+## Outputs
+
+- Predicted client unit positions, modes, animation frames, local linear missile positions, outbound `C2S 0x5F` sync
+  packets on local desync, and unconditional hard teleports (+ `500` ms black fade-in) on `S2C 0x15` (`[C]`).
+
+## Worked example
+
+Observed in live play (`UiTestSor`) and emulation:
+
+1. **Local player accept within Chebyshev threshold:** While running (`mode = 3`, `ping = 16` ms → `pingTerm = (16 + 50) >> 7 = 0`, `thresh = 7 + 0 = 7`), client is at `(4 873, 4 228)` and server reports `(4 873, 4 227)` (`|dx| = 0, |dy| = 1 ≤ 7`): `ClientPosReconcile` accepts the client position with no correction (`[C]`).
+2. **`S2C 0x15` hard teleport + `500` ms fade-in:** Taking the Rogue Encampment waypoint to Catacombs Level 2 delivers `15 00 01 00 00 00 f6 57 b7 19 01` (`utype = 0`, `uid = 1`, `sx = 22 518`, `sy = 6 583`, `snap = 1`), calling `ClientUnitSetPos(22 518, 6 583)` and `ScreenFadeIn500Ms` (`[C]`).
+3. **Fire Ball frame-1 double-step:** Casting Fire Ball (`cls = 62`, `uid = 242`, `is_local_owner = 1`, `gmode = 0`) executes `CltMissDo01Linear` twice on `step_n = 1` (`12/12` live missiles; `miss_no_double_step` fails `12`) (`[C]`).
+4. **Asymmetric `DecodeVel8` edge (`0x80`):** Emulated `S2C 0x96` with `vx = 0x80` decodes `velX = +128` (`raw > 0x80` is false), giving `predX = (u16)(srvX + 128)` rather than `srvX - 128` (`vel8_signed_0x80` fails `2`) (`[C]`).
+
+## Reimplementation notes
+
+- `[C]` **`Game.exe` has no smooth client position interpolation.** `ClientPosReconcile` either accepts the client position verbatim or triggers a desync; `S2C 0x15` always hard-teleports via `ClientUnitSetPos` (`ClientPosReconcile`, `CltPkt15Reassign`, `ClientUnitSetPos`).
+- `[C]` **Local-player desync emits `C2S 0x5F` (`PlayerPosSync`) without teleporting locally.** Only remote players (`RemotePlayerSnap`) and monsters (`PathTeleport`) snap immediately inside `ClientPosReconcile`; the local player waits for the server to accept or reply with `S2C 0x15` (`ClientPosReconcile`, `SendC2S5WW`).
+- `[C]` **`DecodeVel8` in `S2C 0x18`, `0x95` and `0x96` maps `0x80` to `+128` (strict `raw > 0x80`).** Standard two's-complement `i8` decoding (`0x80 → -128`) mismatches `CltPkt96WalkVerify` (`CltPkt96WalkVerify`).
+- `[C]` **Velocity-lookahead rescue requires strict `distSq(cur, srv) < 100` AND `predX > 0`.** Exactly `distSq == 100` fails rescue, and a zero or wrapped `predX == 0` disables lookahead regardless of `predY` (`ClientPosReconcile`).
+- `[C]` **Local linear missiles execute two `PathStep` iterations on frame 1 (`age == 1`).** When `gameMode ∈ {0, 1, 6, 8}`, `CltMissDo01Linear` advances local-player missiles 1 extra tick at launch (`CltMissDo01Linear`).
+- `[C]` **Single-player (`gameMode == 0`) mirrors server `DynamicPath` directly every tick.** Client movement prediction drift never appears in single-player because `ClientMirrorServerUnit` overwrites the client unit from the in-process server unit (`ClientMirrorServerUnit`).
+- `[I]` **The client never simulates stamina drain locally.** `ClientCheckStaminaRun` switches Run (`3`) to Walk (`2`) only after server-synced `stat 10` arrives as `0` (`ClientCheckStaminaRun`).

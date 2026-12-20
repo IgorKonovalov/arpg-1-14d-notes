@@ -203,7 +203,7 @@ B1. ApplyDamage(att, def, pkt, doReductions: bool):                  [C]
       if (not hostile(att, def) and not (pkt.flags & 0x1000)) or def has no room: pkt.result &= ~0x3; return   ; the prologue to `def is dead`
       if def is in town and not (att is a monster with the town-capable MonStats bit): pkt.result &= ~0x2; return
       if def is a monster and not MonStats.killable: return
-      if def is dead: return
+      if UnitIsDead(def): return                                           ; +0xC6 bit 0, monster mode ∈ {0, 12}, player mode ∈ {0, 17}, or other type (not stat(def, 6) ≤ 0)
 B2.   if doReductions: ApplyReductions(att, def, pkt)                  ; missiles
 B3.   if (pkt.result & 0x1) and not (pkt.result & 0x20):               ; [I] for the order of 5 and 1 and for event 6
         if not doReductions:
@@ -234,7 +234,9 @@ Step notes:
   attacker's relation entry for the defender; otherwise hostile unless both align alike) and a defender with no room
   both clear `0x3` and return; a town level (1, 40, 75, 103, 109) clears `0x2` and returns unless the attacker is a
   monster with MonStats `+0x0D` bit `0x04`; a monster without `+0x0D` bit `0x80` (`killable`) and a dead defender
-  return unchanged (216 cases past it, each test separated). [C] The owner redirect through `GameFindUnit` and
+  (`UnitIsDead`: `+0xC6` bit 0, monster death animation mode `0` or `12`, player death animation mode `0` or `17`, or
+  any other unit type — not `stat(def, 6) ≤ 0`) return unchanged (216 cases past it, each test separated). [C]
+ The owner redirect through `GameFindUnit` and
   a missile attacker's `+0xC8` bit 10 were not run. [I]
 - B3. The event numbers: 5 the attacker's and 1 the defender's on a melee hit, 2 the defender's on a missile hit, in
   the kept logs' handler lines. [C] No delivery held both 5 and 1,
