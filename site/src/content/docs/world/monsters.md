@@ -226,9 +226,9 @@ the only class with a value is the evil hut, which appears only as a map preset.
 the code only: the group would spawn with probability `(value + 1)/100`, and nothing would take its place.
 Community descriptions disagree with this, and no stock-data run can settle it.
 
-Group sizes, minions and density do not scale with the [player count](../../reference/glossary/): passes logged at `/players 3`
-and `/players 8` are reproduced by the same model as those at one player, and the code read for this pass has no
-read of the player count. Games with several real players were not logged, so for them this rests on the code.
+Group sizes, minions and density do not scale with the [player count](../../reference/glossary/): passes recorded at `/players 3`,
+at `/players 8` and in a two-client game where both players activated rooms (1 047 population checks, 0 mismatches) are
+reproduced by the same model as those at one player, and the code read for this pass has no read of the player count.
 
 ## Placement: where each monster stands
 
@@ -650,7 +650,7 @@ Each spec's *Open questions* has the full list: [pool](../../spec-monsters/pool/
 - **Pools:** a creation in a level with no record (the fallback level 1) has no stock case. Natural nightmare and
   hell pools are checked for one seed, with Act I visited.
 - **Population:** what `sparsePopulate` really does (unreachable on stock data, and the community sources
-  disagree), and games with several real players, which were not logged. The Chaos Sanctuary gate's closed state
+  disagree). The Chaos Sanctuary gate's closed state
   needs the three seal bosses dead, Lord De Seis among them, and no session created him. The room field the wanderer
   roll tests and the restore of inactive monsters are answered by the [room lifecycle spec](../../spec-drlg/lifecycle/).
   Many guard exits and rare branches were never reached: the evil hut object, the wanderer spawn, and others listed in

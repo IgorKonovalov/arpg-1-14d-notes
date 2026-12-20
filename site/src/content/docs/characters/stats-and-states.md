@@ -294,11 +294,12 @@ Which code makes the inner call is not followed.
 Every frame, while the player is alive, one tick changes life, then stamina, then mana, in that order. The three formulas are confirmed over 54 719 ticks:
 
 - **Life** adds the "life regeneration" stat, **whatever its sign**, capped at maximum life. Healing potions give it
-  a positive value until life is full (reaching the cap removes the potion's state); **poison gives it a negative
-  value**, so a poisoned player bleeds by the same tick (1 082 poisoned ticks reproduced), until the poison's list
+  a positive value until life is full (reaching the cap removes the potion's state); **poison and open wounds give it a
+  negative value**, so a poisoned or wounded player bleeds by the same tick (1 082 poisoned ticks reproduced in the
+  stats run, and 1 857 ticks across 24 open-wounds applications on a player in a two-client game), until the timed list
   ends and its stat leaves the totals. By the code the tick never takes a player's life below one point, so poison
-  and open wounds cannot kill a player; no poisoned tick reached that floor (none of 1 431 in the third run, whose
-  plan stops there). A monster's tick is different and can
+  and open wounds cannot kill a player; no poisoned or open-wounds tick reached that floor (none of 1 431 poisoned
+  ticks in the third stats run and none of the 1 857 open-wounds ticks). A monster's tick is different and can
   kill.
 - **Stamina** regains a share of maximum stamina that depends on what the player is doing: 1/256 of the maximum per
   frame in some modes, none in others, raised by the stamina recovery bonus, and never above the maximum. By the
@@ -405,8 +406,8 @@ From the specs' open questions:
   level or class test that decides, which ran under emulation instead; and, read from the code only, a broken item
   and a set with a broken member, an Assassin's second weapon, the lowering of life and mana when an item comes off,
   the 1/512 walking stamina, the death and
-  mode-change removals, the rounding of the curse resistance cut and its refusal at 100, Attract on a player, open
-  wounds on the player, and the life floor of one point.
+  mode-change removals, the rounding of the curse resistance cut and its refusal at 100, Attract on a player, and the
+  life floor of one point.
 - **Ops 6 and 7** (by time of day) are computed by the 1.14d server, against a community claim; no stock item reaches
   them, so no run can show it.
 - **Named shortfalls, final for the plan**: shrines and wells (21 operates of 50; the combat shrine, re-arming and a
@@ -418,8 +419,11 @@ From the specs' open questions:
 - Two flags of `MonStats` that make a monster refuse timed states, the skill shrine's +2 skills, and seven `States`
   rows nothing was found to set.
 - **Skills** (Holy Shield, the timed armours and shouts, a damaging aura's hit) belong to the skills specs, explained on
-  the [skills and missiles](../skills/) page, which lists what is still open there. A two-client game confirmed that a helping aura such as Might reaches another player only while the two share
-  a party; **offensive auras on a hostile player and hostile states** still need a run with two clients.
+  the [skills and missiles](../skills/) page, which lists what is still open there. Two-client games confirmed that a
+  helping aura such as Might reaches another player only while the two share a party and that Conviction's hostile aura
+  filter passes another player only while the caster is hostile to that target (44 checks: 15 hostile passed, 16
+  neither and 13 partied refused); **the other offensive auras (Holy Fire, Holy Shock, Holy Freeze) and other hostile
+  states** still need a run with two clients.
 
 ## Where to read more
 

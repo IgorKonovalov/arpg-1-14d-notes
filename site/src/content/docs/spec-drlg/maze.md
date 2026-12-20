@@ -422,7 +422,7 @@ E6. FillAround(def, exclude):                                        [C]
 
 | Type | Levels | Start | Growth | Finisher (`r` = `Step(L.seed) & 3` unless stated; specials in order) | Tag |
 |---|---|---|---|---|---|
-| 3 caves | 8–12 | — | yes | `r`; Prev; 8: Den of Evil, else Down; 9: + Coldcrow; 10: + Next | [C] |
+| 3 caves | 8–12 | — | yes | `r`; 8: Prev, Den of Evil; 9: Prev, Down, Coldcrow; 10: Prev, Down, Next; 11, 12: Prev, Down | [C] |
 | 4 crypts | 18–24, 133 | — | yes | `r`; Prev; 18: Bonebreak; 19, 133: Chest; 21–24: Next | [C] 18–24 / [I] 133, no stock build |
 | 7 Barracks | 28 | `Ring(2)` | yes | none; the level 28 placement (§ G2) places its specials | [C] |
 | 8 Jail | 29–31 | `Ring(2)` | yes | `r`; Prev; 29: Waypoint; 30: Pitspawn; 31: Cath, else Next | [C] |
@@ -442,7 +442,7 @@ E6. FillAround(def, exclude):                                        [C]
 | 34 Baal | 128–130 | tee | yes | `r`; Next; 129: Waypoint | [C] |
 | 35 Act V lava | 125–127, 135 | E5 | no | none | [C] 125–127 / [I] 135, no stock build |
 
-(`MazeLevelBuild`, `MazeSpecialsCave`, `MazeSpecialsCrypt`, `MazeSpecialsJail`, `MazeSpecialsCatacombs`, `MazeSpecialsLair`, `MazeSpecialsArcane`, `MazeSpecialsDungeon`, `MazeSpecialsSewerA3`, `MazeSpecialsDurance`, `MazeSpecialsTemple`, `MazeSpecialsIce`, `MazeSpecialsBaal`; the tags cite and, for caves 10–12, crypts 21–24, Jail 31, tombs 55, 56, 59, 60, 66–68, 70, 71, Lair 63, 64, Dungeon 87, 89, Baal 128, 130 and lava 126, 127, every window matched room for room with its draws; level 10 in the kept logs, re-run at the H5e review; Jail 31 and lava 126, 127 on the server copy only, as a window carries every draw. Levels 133 and 135 have no stock build: stock play does not reach 133–136 on the portal reading and the absence of a code path found ([outdoor.md § Entry points](../outdoor/#entry-points)))
+Levels 133 and 135 have no stock build: stock play does not reach 133–136 on the portal reading and the absence of a code path found ([outdoor.md § Entry points](../outdoor/#entry-points)))
 
 - F1. [C] The table order is the call order: start shape, then growth, then the finisher draw `r`, then the specials.
   The single-room Ice levels and level 61 break out of the chain after their fixed room, with no growth and no

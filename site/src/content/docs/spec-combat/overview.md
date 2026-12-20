@@ -372,7 +372,7 @@ attack recorded for both the combat and the skills checks.
 | player count | crushing blow divisor | `k + MulDiv(k, PlayerHpPct(n), 100)` with the monster's creation count | [C] |
 | player count | `MonAttackStats` damage | expansion, Nightmare and Hell: + `b/128` with `b = 8(n − 1)` for `2 ≤ n < 9` (the table), on the `El` length too | [C] |
 | hireling | P, crushing blow, leech, drains | § A2 | [C] (`HirelingType`; § A2) |
-| player against player | P = 17 on every scaled field; stat events and leech with `D` = 100 | reached on physical and lightning only | [C] P = 17 at all 226 reductions of player against player, physical and lightning; [I] the other fields, the stat events and leech with `D` = 100 |
+| player against player | P = 17 on every scaled field; stat events and leech with `D` = 100 | reached on physical, lightning and open wounds | [C] P = 17 at all 226 reductions of player against player, physical and lightning, and open wounds on a player (24 applications, `STATEVENT_OpenWounds`); [I] the other scaled fields, crushing blow and freeze on a player, and leech with `D` = 100 |
 
 - D. "Players" means the monster's stat 100, the count frozen at its creation, not the current `/players`. [C]
 

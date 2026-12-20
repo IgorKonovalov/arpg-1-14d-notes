@@ -60,6 +60,7 @@ order, or jump to the topic you need. The [Glossary](reference/glossary/) explai
 - [Pathing](running/pathing/)
 - [Monster AI](running/monster-ai/)
 - [The server frame](running/server-frame/)
+- [In-game messages: how client and server talk](running/messages/)
 
 ### Reference
 

@@ -3520,7 +3520,7 @@ ancientbarb3 (class 542): 1 the edge limit; 2 the skill's chance; 3 A1/A2's chan
 
 **`aip`:** 1 the skill's chance.
 
-- R134a. [I] The block is read from the code; its bit test is the mask 1. Each wave is an announce (285, 250 frames), then the spawn (286, 100 frames), then a wait for the room to clear; after the fifth spawn one more announce runs, with no message, and at the next clear room the throne becomes `baalcrabstairs`. returns the u16 at `DataTables+0xAE0 + 2k` for `k < 66`, else −1; the five codes are 61–65, the SuperUniques `hcIdx` of `Baal Subject 1..5`.
+- R134a. [I] The block is read from the code; its bit test is the mask 1. Each wave is an announce (285, 250 frames), then the spawn (286, 100 frames), then a wait for the room to clear; after the fifth spawn one more announce runs, with no message, and at the next clear room the throne becomes `baalcrabstairs`. returns the u16 at `DataTables+0xAE0 + 2k` for `k < 66`, else −1; the five codes are 61–65, the SuperUniques `hcIdx` of `Baal Subject 1..5`. `UnitSetEvent(U, 0x10, 0)` asserts `U ≠ 0`, writes `U+0x6E ← 16` (`u16`), `U+0x70 ← 0` (`u32`), and calls `UnitMarkUpdated(U)`. [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` (R32a).
 - R134b. [C] The init's return; steps 1 to 4 up to the search and its block, 3 boundaries: families `thronei`, `throne`, 240 cases each; control `cmp` fails the 19 it separates, at `T < v1C`.
 
 - R134i. [C] As data: kind 2, `init`, no `alt`; 1 records (543 baalthrone); reach ·; `aip` set 1; `aidel` 15/15/15; skills Decrepify, Baal Corpse Explode, Defense Curse, Blood Mana.
@@ -3803,7 +3803,7 @@ think:                                                                     [I]
 10. Idle(20)
 ```
 
-- R31a. [I] No draw. `UnitSetStat(U, 6, 0, 0)` is `hitpoints`. The block is read from the code.
+- R31a. [I] No draw. `UnitSetStat(U, 6, 0, 0)` is `hitpoints`. The block is read from the code; step 5's `AiNpcNearPlayer` calls `UnitSetEvent(U, 18, p)`. [C] `UnitSetEvent` sets `U+0xC4 |= 0x400` (R32a).
 - R31b. [C] The think to its first boundary, 6 reached, and the init, 4: families `oot`, `h77a0`, 240 cases each; no control separates them.
 
 - R31i. [C] As data: kind 0, no `init`, no `alt`; 2 records (146 cain1, 527 drehyaiced); reach ·; `aip` set —; `aidel` 15/15/15; skills —.
@@ -3813,7 +3813,6 @@ think:                                                                     [I]
 
 No `aip` slot read: the town chain's words are the parameter records. `home` is `AiCtlParamGet(10)`, `R4`, `R5`, `R7` the kind-4, 5, 7 records, `L` the unit's interact list.
 
-- R32a. [I] The blocks of `AiNpcNearPlayer`, `AiNpcScriptStep`, `AiNpcPathPick` are read from the code. `WalkPtCmd` is `MonAiWalkToPointCmd`. The `home` chain's quest words: reads quest 11's bytes `+0x0F` and `+0x10`, quest 18's first byte, quest 17's `+0x06`, its point at `+0x10`. Stock path actions are 1–5.
 - R32b. [C] Each function's map to its first command or boundary, and no further: `npc` 7 boundaries; `h6800`, `h6860`, `h6ae0` 13 (`cmp` 75, `arg` 69), `h7080` 5 (`le` 45, `arg` 226), `act1`–`act5`, `hp`, `hcb` (`cmp` 23), 240 cases each. `AiNearestPlayerCb` tests **the searcher's** class record: a reading from the candidate's separates all 32 cases that reach.
 - R32c. [I] Row 32 has a fork in all 199 decisions of the rev 4 logs, so it does not count for the catalogue sample.
 
@@ -3853,7 +3852,7 @@ No `aip` slot read.
      if p is a player and PlayerIsBusy(p) = 1: Idle(10); return
      if NpcInteractAny(L): Idle(10); return                ; L when U is a monster with its data
      if n < 24:
-       if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)
+       if v18 = 0: v18 ← 60;  a player p: UnitSetEvent(U, 18, p)             ; U+0xC4 |= 0x400 (R54a)
        else: v18 ← v18 − 1
      else:
        if v18 ≤ 0: v18 ← 60
@@ -3864,7 +3863,7 @@ No `aip` slot read.
 4. Idle(20)
 ```
 
-- R54a. [C] No draw on the logged path: the exit seed equal in all 316 fork-free decisions. [I] The block is read from the code. `AiNpcMode0IfFree` does its own `SetMode(0, 0, 0)`. Its first call cannot fail: 0 of 3 sites, so the row does not count for the catalogue sample.
+- R54a. [C] No draw on the logged path: the exit seed equal in all 316 fork-free decisions; `UnitSetEvent` sets `U+0xC4 |= 0x400`. [I] The block is read from the code; `UnitSetEvent(U, 18, p)` asserts `U ≠ 0`, writes `U+0x6E ← 18`, `U+0x70 ← p`, and calls `UnitMarkUpdated(U)`. `AiNpcMode0IfFree` does its own `SetMode(0, 0, 0)`. Its first call cannot fail: 0 of 3 sites, so the row does not count for the catalogue sample.
 - R54b. [C] The map to its first call, `nstat`, 4 boundaries, and `AiNpcMode0IfFree`'s, `h7350`, 240 cases each; no control separates them.
 
 - R54i. [C] As data: kind 0, no `init`, no `alt`; 4 records (251 tyrael1, 367 tyrael2, 406 izualghost, 521 tyrael3); reach ·; `aip` set —; `aidel` 15/15/15; skills —.
@@ -3879,7 +3878,7 @@ No `aip` slot read.
 1. if NpcInteractAny(L): Idle(10); return                                  [I]
 2. p ← AiNearestPlayer(&f)
 3. if p ≠ 0, p is a player, not busy, Range(3) ≠ 0 and f ≠ 0:              ; draw only past the first three
-     if v18 = 0: v18 ← 60;  UnitSetEvent(U, 18, p)
+     if v18 = 0: v18 ← 60;  UnitSetEvent(U, 18, p)                           ; U+0xC4 |= 0x400 (R58a)
      else if v18 < 0: v18 ← 0
      else if v18 > 0: v18 ← v18 − 1
      Idle(20); return
@@ -3888,7 +3887,7 @@ No `aip` slot read.
 6. Idle(50)
 ```
 
-- R58a. [I] The block is read from the code.
+- R58a. [I] The block is read from the code; `UnitSetEvent(U, 18, p)` asserts `U ≠ 0`, writes `U+0x6E ← 18`, `U+0x70 ← p`, and calls `UnitMarkUpdated(U)`. [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` (R32a).
 - R58b. [C] The map to its first boundary, 3 reached: family `navi`, 240 cases; no control separates it.
 
 - R58i. [C] As data: kind 0, no `init`, no `alt`; 1 records (266 navi); reach ·; `aip` set —; `aidel` 15/15/15; skills —.
@@ -3920,7 +3919,7 @@ No draw. State 8 has the same 91 bytes but the low bytes of three call displacem
 
 No `aip` slot read.
 
-- R81a. [I] The block is read from the code. At step 7 past `Idle(20)`, step 8 draws too, and both idles are queued.
+- R81a. [I] The block is read from the code. At step 7 past `Idle(20)`, step 8 draws too, and both idles are queued; steps 2 and 6's `AiNpcNearPlayer` calls `UnitSetEvent(U, 18, p)`. [C] `UnitSetEvent` sets `U+0xC4 |= 0x400` (R32a).
 - R81b. [C] The map to its first boundary, 2 reached: family `jarjar`, 240 cases; no control separates it.
 
 - R81i. [C] As data: kind 0, no `init`, no `alt`; 1 records (331 act2guard2); reach ·; `aip` set —; `aidel` 15/15/15; skills —.

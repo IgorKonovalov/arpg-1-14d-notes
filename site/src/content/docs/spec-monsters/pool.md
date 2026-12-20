@@ -330,13 +330,18 @@ D6. repeat n times:
       e.sets[e.nVariants] ← new;  e.nVariants ← e.nVariants + 1  ; appended even if still a duplicate
 ```
 
-- D1. [I] `m2` is none when the class's `MonStatsEx` index (read signed) is not a `monstats2` record position, that
-  is `< 0` or `≥` the `monstats2` record count, the form the same lookup takes inline in `MonSpawnTry`
-  (`i2 < 0 or i2 ≥ nMonStats2`, then a null record). `MonStats2Rec`'s own test is not read yet.
+- D1. [I] `MonStats2Rec(classId)` tests two signed 32-bit ranges (`test`/`jl`
+  and `cmp`/`jge`): first `classId < 0` or `classId ≥ nMonStats` (`[g_pDataTables + 0xA80]`),
+  then `i2 < 0` or `i2 ≥ nMonStats2` (`[g_pDataTables + 0xA98]`) on the sign-extended `i16`
+  `MonStatsEx` field (`movsx` of `MonStats[classId] + 0x18`, stride `0x1A8` from `[g_pDataTables + 0xA78]`). Either out-of-range test returns null (`0`). In range, it returns
+  `[g_pDataTables + 0xA90] + 0x134 · i2` directly with no post-add null check (so a null
+  `[g_pDataTables + 0xA90]` with `0 ≤ i2 < nMonStats2` would return `0x134 · i2`).
 
-- D1. [C] No stock class reaches the "none" exit: every `MonStatsEx` holds 0..603 and `monstats2` has 609 records,
-  so on stock data the bound decides nothing and a reimplementation may use any out-of-range rule. (table survey;
-  `MonStats.txt:MonStatsEx`, MonStats § Columns, MonStats2)
+- D1. [C] In stock `patch_d2.mpq` data, `monstats.bin` holds 734 records (`0x1A8` B each), every record's signed 16-bit
+  `MonStatsEx` (`+0x18`) lies in `0..603`, and `monstats2.bin` holds 609 records (`0x134` B each), so every valid stock
+  `classId` in `0..733` satisfies `0 ≤ i2 < 609` and never reaches the second out-of-range return; S1f's `varroll`
+  emulation exercised the first out-of-range return on `classId = −1` and `classId ≥ nMonStats`.
+
 - [C] These draws sit between one level's pool picks and the next level's, on the same `R`, so a
   reimplementation must make them even if it never draws monsters, or every later pool is wrong.
 

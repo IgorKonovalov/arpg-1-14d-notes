@@ -25,7 +25,7 @@ dialogue line the client reports) is an input; what the server does with it is s
 | the player's room changes level (e3) | `ClientRoomSync`, and a portal use from a town | [C] |
 | an item is placed / dropped (e4 / e5) | — | [C] the raisers' 7 callers and 1 caller, each into the dispatch with event 4 / 5, three tools agreeing |
 | a hooked monster dies (e8) | `UnitKilled` → `QUESTS_MonsterDeathEvent` | [C] its one caller, in `UnitKilled`, three tools agreeing |
-| a player leaves (e9 per quest item carried, then e10) | `QuestsInvItemEvent` | [C] each of the 3 logged leaves raised one e10, dispatched; [I] the e9 per quest item and its order before e10: no leave carried one |
+| a player leaves (e9 per quest item carried, then e10) | `QuestsInvItemEvent` | [C] each of the 3 earlier leaves raised one e10, and in a two-client leave holding `bks` (`mp30`) e9 (on quest object 4) ran before e10 (`QL0 → QE9 → QE10 → QL1`, leaver only); [I] multiple quest items in one leave, and quest 4's count drop past its early returns |
 | a player joins (e13 first, e14 later) | `QuestsPlayerJoin` | [C] |
 | every 20th game frame | `QUESTS_TimersRun` from `GameTick` | [C] |
 | a quest object is operated, or its timed object event 7 fires | `g_ObjOperateFns[OperateFn]`, `QUESTS_ObjectEvent` | [C] |
@@ -207,7 +207,7 @@ Step notes:
 | e4 item placed | `+0xB0` | 7 sites | the item's hooks, unforced | `+0x08` item, `+0x0C` player | [C] |
 | e5 item dropped | `+0xB4` | — | the item's hooks, unforced | `+0x08` item | [C] |
 | e8 hooked death | `+0xC0` | `QUESTS_MonsterDeathEvent` after the drop | the monster's hooks; forced for a fixed list | `+0x08` monster, `+0x0C` killer player | [C] |
-| e9 quest item of a leaving player | `+0xC4` | client removal | that item's quest (`Misc.quest` − 1), direct call | `+0x08` item, `+0x0C` player | [C] `QuestsInvItemEvent` calls the item's quest's `+0xC4` slot itself (`call eax`); its one caller is `ClientRemove` |
+| e9 quest item of a leaving player | `+0xC4` | client removal | that item's quest (`Misc.quest` − 1), direct call | `+0x08` item, `+0x0C` player | [C] `QuestsInvItemEvent` calls the item's quest's `+0xC4` slot itself (`call eax`; one caller `ClientRemove`), and in `mp30` a joiner leaving with `bks` called on quest object 4 before e10 (`QL0 → QE9 → QE10 → QL1`, leaver only); [I] multiple quest items in one leave and quest 4's count drop past its early returns |
 | e10 player leaves | `+0xC8` | the same, after the item loop | all, forced, any act | `+0x0C` player | [C] |
 | e11 NPC message | `+0xCC` | packet `0x31` `{u32 npc id, u16 message}` | all, forced, act filter | `+0x08` NPC, `+0x0C` player, `+0x14` NPC class, `+0x18` u16 message | [C] |
 | e13 first join / e14 later join | `+0xD4` / `+0xD8` | `QuestsPlayerJoin`, direct | every quest | the player | [C] |

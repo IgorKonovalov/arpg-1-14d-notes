@@ -220,9 +220,8 @@ reading.
 - [C] A reference counts paths, not rooms: a room reached through several near lists at the same distance holds one
 reference per path, so distance-3 counts in the tens are normal (the worked example's room had refs (0, 0, 4, 39) at
 its enter-1 call). Over every logged move 253 936 of 253 936 (room, distance) deltas equal the walks counted per path; counted per room, 71 894 differ and the log differs from all of them.
-- [C] On the server a client therefore activates every room of its room's near list (which holds the room itself): after each move every room of the new room's near list is active with status ≤ 1, 9 944 of 9 944. [I] It prepares the files of the
-rooms at distance 2 and 3 (`+0x28`, not checked). With several clients the counts add up, so the activation set is the union of theirs; no
-multiplayer game was logged.
+- [C] On the server a client therefore activates every room of its room's near list (which holds the room itself): after each move every room of the new room's near list is active with status ≤ 1, 9 944 of 9 944. With two clients (`rooms`), 14 rooms were activated (`RoomActivateA`), 3 after client 0's `ClientRoomChange`, 3 after client 1's and 8 after neither, and shared active rooms stayed live while either client held them and were freed only after both left (§ C). [I] `DrlgRefAdd` prepares the files of the
+rooms at distance 2 and 3 (`+0x28`, not checked), and with several clients its per-distance counts (`+0x0C`) add up so the status-0/1/2/3 set is the union of theirs (`+0x0C` was not logged with two clients).
 - [I] `RoomActivateA` adds to the build of `DRLG_RoomActivate` only the neighbour step
 when `+0x2C` = 0, the re-seed and type init, and two act counters (`+0x98` byte, `+0x08`); enter 1 also resets the
 act's background countdown. [C] `DUNGEON_RoomCreate` prepends the active room to the act list (`act +0x10`), sets the act's
@@ -249,8 +248,13 @@ C1. after the reference move, ClientRoomChange compares the near sets:   [C]
 - [C] The enter calls come first, then the leave calls (5 418 calls, `+0x78` before each). The near sets are
   `DUNGEON_GetNearRooms`' after the reference move. With one client, room `+0x78` is 1 exactly when the room is in the
   near list of the client's current room (180 132 room-passes).
-- [I] In general `+0x78` is the number of clients whose current room's near list holds the room; the list `+0x48` is
-  kept sorted by pointer.
+- [C] With two clients (`rooms`), room `+0x78` equalled the number of clients (0, 1 or 2)
+  holding the room in their near sets across all 5 996 release-pass rows (692 at 0, 2 274 at 1, 3 030 at 2; 42 client
+  enters, 24 client leaves, 0 mismatches): 12 shared rooms stayed active while one client remained after the other left,
+  and 6 rooms held by both clients were freed (`ActiveRoomFree`, 7 frees in all) after both had left.
+
+- [I] For three or more clients (`+0x78 > 2`), `+0x78` is likewise the number of clients whose current room's near list
+  holds the room, and the list `+0x48` is kept sorted by pointer.
 - [C] A room just activated by a client already has `+0x78` ≥ 1 at its first walk, because the same `ClientRoomChange`
   fills the list: 3 111 of 3 111 rooms activated by a client's move; after `RoomActivateB` 118 of 153 have 0.
 

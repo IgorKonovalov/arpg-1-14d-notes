@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-19",
+  "date": "2026-12-20",
   "groups": [
     {
       "slug": "foundations",
@@ -100,6 +100,10 @@
     {
       "slug": "spec-quirks",
       "label": "Spec: Quirks"
+    },
+    {
+      "slug": "spec-net",
+      "label": "Spec: In-game messages"
     }
   ]
 }

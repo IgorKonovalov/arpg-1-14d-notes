@@ -440,7 +440,7 @@ Idle(aip(2))
        if m and m.mode = 0 and AiDistToPoint(m, U.x, U.y) < 15:
          v14 ← 1;  AiParamsPop(U);  Ovr(0, 50, 0)
          if StepAway(t, 12, 1):
-           if low(step) mod 20 < 1: UnitSetEvent(U, 17, 0)     ; draw#1, only after a successful step
+           if low(step) mod 20 < 1: UnitSetEvent(U, 17, 0)     ; draw#1, only after a successful step; U+0xC4 |= 0x400 (T6a)
            return
          leave the scan                      ; the step was refused
 4. if the mode read at step 1 ≠ 1: Idle(10); return                          ; only from NU
@@ -468,9 +468,9 @@ Idle(aip(2))
    AiParamsPop(U);  Idle(10)
 ```
 
-- T6a. [I] **Draws.** The scan's mod-20 draw only after a successful step; then at most three `Range(100)` (`aip1` or 30, `aip3`, `aip4`).
+- T6a. [I] **Draws and `UnitSetEvent`.** The scan's mod-20 draw only after a successful step; then at most three `Range(100)` (`aip1` or 30, `aip3`, `aip4`).
   `UNIT_CancelEvents` runs on every event before the scan, so a path that only returns queues nothing itself, and the next AI event
-  comes from the mode's end.
+  comes from the mode's end. `UnitSetEvent(U, 17, 0)` asserts `U ≠ 0`, writes `U+0x6E ← 17` (`u16`) and `U+0x70 ← 0` (`u32`), and calls `UnitMarkUpdated(U)`. [C] `UnitSetEvent` also sets `U+0xC4 |= 0x400` ([overview F3](../overview/#f-the-pre-checks-and-the-walk-check)).
 - T6b. [C] The logged first call in every compared decision of the first run (1 393) is `UNIT_CancelEvents` at site with
   arguments 2 and 0. One outcome: the map's mode 0 and 12 return was never taken.
 - T6c. [I] Past the first boundary this row is a consistency check only.

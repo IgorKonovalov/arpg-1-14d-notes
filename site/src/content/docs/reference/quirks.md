@@ -8,7 +8,7 @@ This page is a reader's tour of the project's list of quirks. A quirk here is be
 careful programmer would "fix" by accident: a divide made signed, a random draw skipped because its result is thrown
 away, a "less than or equal" turned into "less than", a table edge read the sensible way. The reviewed specs each
 state their own traps in their notes. The [quirks index](../../spec-quirks/overview/#purpose) gathers them in one place,
-538 entries in nine classes, so that a rebuild can be checked against the whole list. This page makes no claim of its
+555 entries in nine classes, so that a rebuild can be checked against the whole list. This page makes no claim of its
 own. It tells you what kinds of trap the game holds, shows a few of the most striking, and points into the index. The
 one-line entries of the index leave out conditions, so read the owning spec section an entry links before you rely on
 it; where the index and a spec differ, the spec is right.
@@ -22,16 +22,16 @@ independent.
 
 | Class | Entries | Confirmed |
 |---|---|---|
-| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 26 | 19 |
-| [2. Rounding and float](#2-rounding-and-float) | 21 | 16 |
+| [1. Arithmetic width and sign](#1-arithmetic-width-and-sign) | 29 | 20 |
+| [2. Rounding and float](#2-rounding-and-float) | 21 | 17 |
 | [3. Wrap and overflow](#3-wrap-and-overflow) | 10 | 3 |
-| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 79 | 61 |
-| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 123 |
-| [6. Data-dependent branches](#6-data-dependent-branches) | 135 | 112 |
-| [7. Timing and frame edges](#7-timing-and-frame-edges) | 28 | 17 |
+| [4. Bounds, comparisons and table edges](#4-bounds-comparisons-and-table-edges) | 81 | 62 |
+| [5. Draw order and dead draws](#5-draw-order-and-dead-draws) | 144 | 124 |
+| [6. Data-dependent branches](#6-data-dependent-branches) | 136 | 116 |
+| [7. Timing and frame edges](#7-timing-and-frame-edges) | 29 | 21 |
 | [8. Multiplayer edges](#8-multiplayer-edges) | 23 | 17 |
-| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 72 | 34 |
-| **Total** | 538 | 402 |
+| [9. Deliberate oddities that look like bugs](#9-deliberate-oddities-that-look-like-bugs) | 82 | 51 |
+| **Total** | 555 | 431 |
 
 ### 1. Arithmetic width and sign
 
@@ -89,7 +89,7 @@ cannot compile is stored as an error and evaluates to 0, where a forgiving parse
 When things happen, in frames. A scheduled action ends a number of frames after it starts, and the community
 breakpoint tables count one less. A scheduled action does not follow a rate change made after it starts, while an every-frame monster takes the new rate at its next advance. A monster's attack
 rolls its extra-damage draws when the attack begins, and the to-hit and damage at the hit frame, with the monster's
-own thinking drawing in between. Eleven of the class's 28 entries are read from the code only. Entries:
+own thinking drawing in between. Eight of the class's 29 entries are read from the code only. Entries:
 [class 7](../../spec-quirks/overview/#7-timing-and-frame-edges).
 
 ### 8. Multiplayer edges
@@ -122,7 +122,7 @@ at most eight players. The other six come from readings of the code. None was pr
 Thirty claims from community bug lists were compared with the code: 20 hold, 4 are contradicted, 3 do not apply to
 1.14d and 3 could not be settled. Agreement with a community page proves nothing by itself, because much of that
 knowledge comes from older versions. Each claim that holds is listed as an ordinary entry at its own level, and most of
-those are read from the code only: of their 21 entries, 5 are confirmed and 16 are not.
+those are read from the code only: of their 21 entries, 9 are confirmed and 12 are not.
 
 The claims that do not hold are
 [listed in the index](../../spec-quirks/overview/#community-claims-that-do-not-hold). A rebuild must not restore them.
@@ -154,10 +154,11 @@ page should keep two things apart.
   code does, and it was not seen in play. Many confirmed entries rest on a recorded run of the real game. Some
   rest on the game's own code run on its own in an emulator, or on a second code path or a game data table that agrees with the
   reading. An entry marked as "the code's map" says that no logged case separates the possibilities; it describes what the
-  code does, not something a player saw. The party-share distance rule is one such: the code's map reproduced under
-  emulation, with no logged kill separating it. Emulation shows what a function does with its inputs, not who calls it
+  code does, not something a player saw. The one-member party payout rule is one such: the code's map reproduced under
+  emulation, with no recorded kill separating it (whereas the monster-origin distance rule beside it has since been
+  separated on 11 mercenary kills in a two-client game). Emulation shows what a function does with its inputs, not who calls it
   or how often in a real game.
-- **Read from the code is the weaker statement.** About one in four of the entries (136 of 538) are only read from the
+- **Read from the code is the weaker statement.** About one in five of the entries (124 of 555) are only read from the
   code and not yet checked against anything independent. A trap in this group is probably real and has not been
   tested.
 

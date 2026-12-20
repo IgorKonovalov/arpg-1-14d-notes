@@ -295,12 +295,6 @@ C2. DefenceRoll(def, isMissile: bool, useBlock: bool) → u32:                  
       return min(b, 75)
 ```
 
-- C2. The checker sees no hand's item, so the shield test stays a value oracle, and names
-  the logs whose player holds no usable shield (`--no-shield-log`). The flag only sets the predicted chance to 0: a
-  logged chance above 0 still fails, and a block roll the game made would break the seed chain. Without it the run
-  list gives 88 mismatches, all a player block chance of 0 against the formula: 70 on the claw Assassins, whose
-  recipes hold no shield, and 18 on `CombatDR`, whose 0 is taken from the logs, so those 18 check nothing about the
-  refusal above. [C]
 - C2. **The dexterity form applies only in an expansion game**; classic uses `stat 20 + BlockFactor`. The divisor is
   `2·level` with level 0 and 1 both counting as 1. [C]
 - C2. The draw is inlined on `def.seed`, `low mod 100`, and reported to `DEBUG_DefenceRollStub` before the test. [C]

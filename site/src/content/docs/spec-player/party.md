@@ -78,11 +78,19 @@ Full form: [player/creation G0](../creation/#g-kill-experience--xp_compute).
 - [C] The code's map: a monster killer's owner link is credited. A state in the `exp` mask (53 `conversion`, 57 `attract`, 59 `confuse`) on the killer, then on the
   victim, replaces it with the owner of a stat list with flag `0x800`; the victim's test wins even when it finds no list. The result counts only if it is a player.
 
-- [C] In the game's own logs, 40 mercenary kills credit the owner.
-- [I] What holds the `0x800` list in play is not settled by this code.
+- [C] In the game's own logs, 142 partied mercenary kills (40, 102) credit the owner, and 3 kills of a converted monster (victim in state 53
+  `conversion`, killed by a monster with no owner and no `exp` state on the killer) credit the owner of the victim's
+  `0x800` list, the Paladin who cast Conversion (3 of 3 separating, 0 mismatches).
+
+- [I] A converted monster that kills, states 57 (`attract`) and 59 (`confuse`), and both units carrying an `exp` state
+  were not reached in play and stay the emulated map.
 - [I] **The gate's flag, bit 26 of unit `+0xC4`, means "no experience on this death".** The image sets it at 9 sites, clears it at none and reads it at two: the kill gate, and `InactiveMonAiSave`, which only keeps it across a room's deactivation, so the gate is its one consumer and a unit with the bit set gives no experience when killed. The setters, all on monsters: a monster restored from an inactive room (`InactiveMonAiRestore`, the saved bit set again), a caster's previous summon replaced by a new one (`SummonReplaceKill`), a pet its owner's list releases (`PetUnitRelease`), the units of the maggot egg and lay skills (`SkillDo84MaggotEgg` twice, `SkillDo87MaggotLay`), the sand maggot queen's spawn (`AiSandMaggotQueen`) and the two Uber minion spawns (`UberMinionSpawn`, `UberBaalMinionSpawn`). None is on a player. The meaning is the reading's, not a logged outcome.
 - [C] The code's map: a player victim passes this code, its base stat 13 as the experience and its base stat 12 as the monster's level.
-  The gate's flag is never set on a player, so a player victim passes the gate to this code; no log holds one, so whether it pays in play is not shown. [I]
+  Although bit 26 is never set on a player, in a two-client session with an in-session control (`pk2`: 2 monster kills
+  logged `XK0` and `XC0`, then the hostile host killed the joiner to mode 17; also `pk` without the control) the
+  player's death logged 0 `XK0` and 0 `XC0`, so a hostile player's kill does not reach `XP_OnMonsterKill`;
+  which earlier test stops it (the player branch in `UnitKilled`) is not traced. [I]
+
 
 ### B. What a party is
 
@@ -96,8 +104,6 @@ Full form: [player/creation G0](../creation/#g-kill-experience--xp_compute).
 Full form: [player/creation J4](../creation/#j-other-level-and-experience-changes).
 
 - [C] The code's map: **a credited player in no party has no test at all** and takes the whole award at its own level.
-- [C] The code's map: **the distance is to the killed monster**, and the credited player is tested like every member. No logged kill separates this from the old reading, because the two distances decide all 431 logged pairs alike.
-
 - [C] The code's map: the edge is inclusive and unsigned (d² = 6400 in, 6401 out), and d² is 32-bit, so it wraps.
 - [C] The code's map: the party and the level are the credited player's; the victim's level is not read.
 - [I] What follows that call is the fatal path, not run. A list holds at most 8 players (§ B), so no stock game reaches the call: this is the code's path and not a game outcome.
@@ -114,7 +120,7 @@ flowchart TD
   I --> XC["XP_Compute(in_i, level_i, mlvl) to each member"]
 ```
 
-- [C] The code's map: **n = 1 pays the credited player, whoever the sole member was**, at its own level, with no bonus. n = 0 pays nobody. No logged kill separates this: all 648 partied credited players of the logs were in range.
+- [C] The code's map: **n = 1 pays the credited player, whoever the sole member was**, at its own level, with no bonus. n = 0 pays nobody. No logged kill separates this: all 750 partied credited players of the kept logs (648 + 102) were alive and in range, so every logged sole member was the credited player.
 - [I] What the origin and the n = 1 credit lead to in play: a partied player whose hireling or summon kills more than 80 sub-tiles from it takes the whole award alone when one other member is near the victim, and with no member near nobody gets any, while an unpartied player in the same place gets it all. A dead killer with one living member in range is paid, and the living member is not.
 - [C] The code's map for n up to 8: `total: i32 ← exp + ((n − 1) × exp × 89) ÷ 256`, every product i32, truncating; past the wrap the total may go negative. An input ≤ 0 makes `XP_Compute` return 1.
 - [C] For n = 2: `q` is the f32 quotient and each input is `trunc((f64) level × (f64) q)`, never rounded to f32.
@@ -191,7 +197,10 @@ Experience on the credited player or the members, a mercenary's award, and the v
 
 ## Reimplementation notes
 
-- **Measure the party distance from the killed monster**, not from the killer or the credited player. The logs cannot tell them apart. [C] the code's map
+- **Measure the party distance from the killed monster**, not from the killer or the credited player (11 of 54 live
+  mercenary kills separate the monster's distance from the credited player's), and test the credited player like every
+  member (the code's map; every logged partied credited player was alive and in range). [C]
+
 - **With one member collected, pay the credited player**, not that member, at the credited player's level, even when the credited player failed the tests. [C] the code's map
 - What that gives in play is odd and is to be kept: a far hireling's kill can pay its far owner alone, and a dead killer can be paid while the living member is not. [I]
 - **A player in no party has no alive or distance test**; only the party branch has them. [C] the code's map

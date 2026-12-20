@@ -122,7 +122,6 @@ Names are ours. Primitives (`Step`, `Range`, `RangeB`, `RangePow2`, `Init`) are 
 | player against monster | town | a player's missile ends when the player is in town; a monster's only with `SrcTown` | [I] |
 | difficulty | Static Field, curse lengths, summon MonLvl stats | the difficulty record's `+0x40`, `+0x1C`; MonLvl by difficulty | [I] |
 | difficulty, expansion, player count | the request, checks, start, do, costs, creation, frame and hit as read | none of their own; a monster skill hit's terms are `MonAttackStats`' | [I] |
-| two clients | party auras, player against player | not run | [I] |
 
 ## Outputs
 

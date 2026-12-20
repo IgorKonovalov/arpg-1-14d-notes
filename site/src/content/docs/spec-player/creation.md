@@ -99,7 +99,7 @@ The record index of CharStats is the class id 0..6 (`Expansion` marker row not c
 | level-difference factors, monster above | `256 ×6, 225, 174, 92, 38, 5` (/256) | `g_XpPenaltyAbove` | [C] |
 | kill experience clamp | — | — | [I] |
 | party bonus | `89/256` per extra member | `XP_PartyShare` | [C] (two members; the integer step for n up to 8) |
-| party distance² | 6400, from the killed monster, inclusive, unsigned (J4) | `PartyXpCollect` | [C] the code's map |
+| party distance² | 6400, from the killed monster, inclusive, unsigned (J4) | `PartyXpCollect` | [C] the code's map; live monster-vs-owner separation on 11 of 54 mercenary kills |
 | party member cap | 8 collected; a ninth that passes every test reaches the fatal path (J4) | — | [C] the code's map |
 | starting item creation record | ilvl = level, `+0x18` 4, `+0x28` 1, quality 2, flags `0x0A` | `ITEMS_CreateForStore` | [C] |
 | starter item flag | `0x20000` (save flag bit 17) | — | [C] |
@@ -473,11 +473,17 @@ Step notes:
 - G0. **The credit, in full.** A player killer is credited itself. A monster killer's owner link is, unless a state in
   the `exp` mask (53 `conversion`, 57 `attract`, 59 `confuse`) sits on the killer and then on the victim: the victim's
   test comes last and wins even when it finds no list. The result counts only if it is a player. [C] the code's map,
-  with a mask state outside the three (60) doing nothing; 40 mercenary kills in the game's own logs credit the owner.
+  with a mask state outside the three (60) doing nothing; in the game's own logs, 142 partied mercenary kills (40, 102) credit the owner, and 3 kills of a converted
+  monster (victim in state 53, killed by a monster with no owner and no killer `exp` state) credit the owner of the
+  victim's `0x800` list, the Paladin who cast Conversion (3 of 3 separating, 0 mismatches).
+
+  A converted monster that kills, states 57 and 59, and both units carrying an `exp` state were not reached in play. [I]
 
 - G0. A player as the victim passes this code: its base stat 13 stands for `exp` and its base stat 12 for `mlvl`. [C] the code's
-  map No log holds such a kill, and whether play reaches it past the
-  gate's flag is not read. [I]
+  map Although bit 26 of `+0xC4` is never set on a player,
+  in a two-client session with an in-session control (`pk2`: 2 monster kills logged `XK0` and `XC0`, then the hostile
+  host killed the joiner to mode 17; also `pk` without the control) the player's death logged 0 `XK0` and 0 `XC0`, so a
+  hostile player's kill does not reach `XP_OnMonsterKill`; which earlier test stops it is not traced. [I]
 - G1. **An input ≤ 0 returns 1, zero included.** `test esi,esi`, `jg`, `mov eax,1`, `ret 8`. Under emulation 90 negative and 93 zero inputs each returned 1. [C] the code's map
   G0 ends before `XP_Compute` at a monster's `exp` ≤ 0, so only a share's input comes here: past the wrap of J4, or a share that truncates to 0, as for a low member beside a high one on a small `exp` (level 1 beside level 99 at `exp` 50: total 67, `q` = 67 / 100, input 0), and that member then gets the 1. No logged kill had one. [I]
 - G2, G5. **The level cap and stat 85 are met.** At clvl 99 (`≥ MaxLvl`) `XP_Compute` returned 0 on 71 of 71 kills.
@@ -541,13 +547,9 @@ Step notes:
 
 - J1. The `-act` grants run on game-made characters (no built save), through `PLAYER_AddExperience` and one
   `PLAYER_LevelUp` call each. [C]
-- J4. **The distance is to the killed monster, not to the credited player.** `XP_OnMonsterKill` passes the victim as `XP_PartyShare`'s
-  second stack argument, which stores it at the collector's block `+0x00`, and the
-  collector reads that unit's position. [C] the code's map, separated under emulation (the old reading fails 1 775 cases); no logged kill
-  separates it: the two distances decide all 431 logged pairs alike. The logs do give that the argument is the killed monster and that its X is non-zero there.
 - J4. **n = 1 pays the credited player, whoever the sole member was.** That arm uses the credited player and the level
   argument, not the block's slot. n = 0 pays nobody. [C] the code's map; no logged kill
-  separates it: all 648 partied credited players of the logs were in range, so every sole member there was the credited player.
+  separates it: all 750 partied credited players of the kept logs (648 + 102) were alive and in range, so every sole member there was the credited player (`0058b` did not get the partied host killed in 4 sessions).
 - J4. What follows in play from those two: a partied player whose hireling or summon kills more than 80 sub-tiles from it
   takes the whole award alone when one other member is near the victim, and with no member near nobody gets any, while an unpartied player in the same place
   gets it all; a dead killer with one living member in range is paid and the living member is not. [I]

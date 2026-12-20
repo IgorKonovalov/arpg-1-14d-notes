@@ -418,7 +418,7 @@ F2. MonAiOpenDoor:                                                         [I]
 F3. MonAiBossSightPause:                                                   [I]
       for class 250, a champion or unique, or a boss,
       at distance below 20 (unsigned) from a player target, with AiCtl flag 0x10 clear:
-        UnitSetEvent(U, 16, 0);  set flag 0x10;  MonAiIdle(20);  stop
+        UnitSetEvent(U, 16, 0);  set flag 0x10;  MonAiIdle(20);  stop   ; U+0xC4 |= 0x400 (F3 note)
 F4. MonSpcWalkCheck, only with a target:                                   [I]
       MonAiBossSightPause
       UModTeleportTry                                             ; drlg/lifecycle; up to two draws, machinery § F

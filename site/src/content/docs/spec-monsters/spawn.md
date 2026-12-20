@@ -661,11 +661,12 @@ TentacleMinions(head):                                            ; tentaclehead
 - [C] `PartyMin` = `PartyMax` takes no draw: 38 minion counts of `fetishblow3` (2/2, level 78) with the count and the
   leader's seed checked.
 - [C] Minions take no box, so their cells skip the region-id test.
-- [C] Group size, minions and density do not scale with players: the 342 passes at `/players 3` and 542 at `/players 8`
-  (expansion Normal, Nightmare and Hell, classic Nightmare and Hell) are reproduced by the same model as the 2 005 at 1.
- No read of the player count, party size or
-  `/players` exists in the code read for this pass; not read: `SUnitCreate`, the mod handlers and the post-create
-  helpers. [I]
+- [C] Group size, minions and density do not scale with players: the 342 passes at `/players 3`, the 542 at `/players 8`
+  (expansion Normal, Nightmare and Hell, classic Nightmare and Hell), and a two-client TCP/IP game (`rooms`, where 6 of 14 room activations followed client 0's and client 1's room changes, 3
+  each: 1 047 checks, 197 collision checks, 0 mismatches) are reproduced by the same model as the
+  2 005 at 1.
+  No read of the player count, party size or `/players` exists in the code read for this pass; not read: `SUnitCreate`,
+  the mod handlers and the post-create helpers. [I]
 
 ### J. Creation and the unit seed
 

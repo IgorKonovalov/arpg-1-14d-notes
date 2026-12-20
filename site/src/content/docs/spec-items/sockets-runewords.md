@@ -300,10 +300,6 @@ Step notes:
 - B1. No ethereal or item-version test either. [I]
 - B1. The parent-mode test applies only with `p6` set, so the save reader's inserts pass it untested. [C]
 
-- B1. **The packet handler's own checks**, before the call: the packet is exactly 9 bytes (else error return 3); the
-  child id is the player's cursor item; a parent in mode 0 or 1 is in the player's own inventory; when the player's
-  interaction target is a player (a trade), the insert is skipped silently. A "not found" from the insert becomes
-  error return 3; the other refusals are ignored. [I]
 - B2. **Socket order is insertion order.** After each of 350 inserts the parent's child list was its list before plus
   the child at the tail, the count grew by one and the child's mode was 6. `INV_GetFirstItem` → `INV_GetNextItem`
   walks the children in that order, which is the order § D compares with `Rune1..6`. [C]

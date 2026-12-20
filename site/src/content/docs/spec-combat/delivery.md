@@ -40,7 +40,7 @@ flowchart TD
 | Leech | `COMBAT_Leech` | [C] for players, the mercenary and monsters |
 | Crushing blow, open wounds, freeze (stat events 16, 15, 14) | `STATEVENT_CrushingBlow`, `STATEVENT_OpenWounds`, `STATEVENT_Freeze` | [C] for the first two; [C] for freeze on a melee hit; [C] for each one's branches, emulated |
 | A monster's life tick (poison, open wounds) | `MonRegenEvent` | [C] |
-| A player's life tick | `RegenEvent` → `LifeRegenTick` | [C] (54 719 ticks, 1 082 under poison) |
+| A player's life tick | `RegenEvent` → `LifeRegenTick` | [C] (54 719 ticks, 1 082 under poison; 24 open-wounds applications on a player, 1 857 ticks checked) |
 | A finishing move (do 42, 46, 50, 52) hands its queued hit to the finisher | `COMBAT_PrgFinisher` (A2) | [C] for the six call sites (`static.txt`); [C] for the calls of do 42, 46 and 50 as boundaries, do 46's on the path where its hit helper returns for a bad skill id |
 | The kill | `COMBAT_GetHit` → `UnitKilled` | [C] |
 
@@ -426,9 +426,6 @@ E3. Freeze(att, def, pkt, event):                                    [C] (STATEV
 - E1. `k = 8` for MonStats `boss` (act bosses) and superuniques reproduced with 0 mismatches on an act boss (34
   events, Andariel, Normal, `/players` 8) and on superuniques (55), with the same draw, player-count scaling and
   physical-resistance step as `k = 4`. [C]
-- E2. `Band(L) + 40` equals the community's per-frame bands; at level 85 it is `1341 + 25·45 + 40` = 2506 per frame,
-  logged as stat 74 = −2506 (`solo-h3`, frame 266, a normal monster). Open wounds reproduced 246 times; in all 11 logged windows the bleed ended at the
-  application frame + 200. [C]
 - E2. **The halving tests the type flags `0x0C`.** All 383 wounds on monsters with the special flag `0x08` were
   halved, Andariel's 63 included (her unit carries `0x08`: stat 74 = −1 275 = −(2 551 ÷ 2) at attacker level 86), and
   all 1 497 on monsters without `0x0C` took the full `Band(L) + 40`. [C]
@@ -459,6 +456,10 @@ E4. MonLifeTick(game, unit):                                          [C] (all o
 
 - E4. **Bleed and poison kill monsters**; under a `life` state a monster's natural regeneration is suspended (the base
   list's stat 74 is subtracted). 6 181 ticks reproduced. [C]
+- E4. **A player's tick adds stat 74 whatever its sign**:
+  `LifeRegenTick` writes `stat 6 + stat 74`, capped at stat 7; 1 082 ticks of a poisoned player
+ and the stat-74 ticks of 24 open-wounds applications on a player (1 857 checked, 2 055) were reproduced with 0 mismatches.
+  [C]
 
 **E5. The other stat-event handlers.** `UNIT_DispatchEvent` runs a unit's handler records for the event, newest
 first; a handler draws on the seed of **its own unit**, the unit that owns the event (the attacker for the `do…`

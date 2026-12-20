@@ -85,8 +85,8 @@ The cell mask's constant is J1's note: its value is `[I]` in two bits.
   memory, the code's map from the bytes it reads. **`[C]`**: the same up to a named callee's entry; the callee and all code after it are not covered, "after, `[I]`".
   None of these is a run of the game, and none says what the game stores at those offsets or when the code runs. [C]
 - **`[C]` **, family `drop`: § J only, with its stated hole.
-- **`[C]` live**: the first inventory run (one fresh process) and the second inventory run (a fresh process per session, no forced state), seed 6001. Their
-  ground differs by claim (check): the **expiry deltas** rest on the a-priori table committed before the kept sessions; the **ground searches and their controls** on a model older than the logs, evaluated per case on the logged collision window; the **restore's write and the save's word** on a predictor written before the kept sessions, on those lines' inputs; the **restored copy's sweep** on a predictor written after a development log. All but the first check the code against its reading on inputs the log gives, and say nothing of which inputs occur. [C]
+- **`[C]` live**: the first inventory run (one fresh process), the second inventory run (a fresh process per session, no forced state), seed 6001, and the sweep-8 single-client run (`b8room` and `b8full`, seed 3: the corpse's belt overflow). Their
+  ground differs by claim (check): the **expiry deltas** rest on the a-priori table committed before the kept sessions; the **ground searches and their controls** on a model older than the logs, evaluated per case on the logged collision window; the **restore's write and the save's word** on a predictor written before the kept sessions, on those lines' inputs; the **restored copy's sweep** on a predictor written after a development log; **B8's overflow** on predictions committed in Phase 0 before the batch. All but the first and last check the code against its reading on inputs the log gives, and say nothing of which inputs occur. [C]
 - **A forced request stays `[I]`.** Two outcomes in § E and § F rest on a packet field written at the handler's entry in the first inventory run. [I]
 - **`[I]`**: a code reading no case reaches, with the addresses read.
 
@@ -313,7 +313,7 @@ F4. ItemToBelt(guid, box, 0) (packet 0x23):                          [C] BeltPut
 F5. Packet 0x24: BeltToCursor;  the box's column shifts down (BeltColumnShift)   [I]
     Packet 0x25: BeltSwapCursor, in place, no shift                  [I]
     Packet 0x63: page 0 and an empty cursor;  returns 0 with no room [I]
-F6. BeltOverflow(new belt or null):                                  [I]
+F6. BeltOverflow(new belt or null):                                  [C] for null from PLAYER_CorpseCreate's slot loop; [I] for a non-null belt at the three body-move sites and CorpseOverflowDrop's site
       numboxes ← BeltsRecord(the new belt's +0x130, or row 2)        ; set 0
       for box in 0 ..< 16:
         each item at or above numboxes: removed, page 0, placed by the search
@@ -321,7 +321,13 @@ F6. BeltOverflow(new belt or null):                                  [I]
       ; its 4 direct calls: the body moves' belt-type branches (3), and a corpse's move of a worn belt (1, null)
 ```
 
-- F6. [I] **At a corpse's making:** `PLAYER_CorpseCreate`'s loop over the slots and `CorpseOverflowDrop` both move a slot's item through the function, which calls `BeltOverflow(null)` when the item's base type is 19 (`belt`), so row 2's `numboxes` 4 applies: boxes 4 and up go to page 0 by the search, then to the ground. Unrun.
+- F6. [C] **At a corpse's making (B8).** On death with a 16-box belt (`hbl`) full, `PLAYER_CorpseCreate`'s slot loop
+ moves the worn belt through `CorpseMoveBodyItem`, which calls `BeltOverflow(null)`
+  (row 2 `numboxes` 4): in two sessions (`b8room` with page 0 empty, `b8full` with page 0 holding 40 `isc`), boxes 0..3 stayed in the belt (4 items in each session) and boxes 4..15 moved out in
+  box order — 12 of 12 to page 0 at `(9, 3), (9, 2), …, (7, 0)` when empty, and 12 of 12 to the ground when full (0
+  mismatches).
+  [I] `CorpseOverflowDrop` also calls, and the three body-move sites pass a non-null belt when swapping; those callers were not run.
+
 - F1. [C] Each of 2 000 cases to its return; boxes reached 0..12 and 15. Control `walk1` (a column walk by 1) fails 192, `nogroup` 126, `noauto` 337, `defaultbelt` 160, `secondset` 237.
 - F1. [C] A row with `autobelt` 0 (stock `isc`, `tsc`, `yps`, `vps`, `wms` among them) is in no list, so it joins only a column whose bottom box holds its own class. Misc has 22 beltable rows, 8 with `autobelt` 0 (`mpo`, `mpf`, `vps`, `yps`, `wms`, `tsc`, `isc`, `hrb`), none of `hp1..5`, `mp1..5`, `rvl`, `rvs`; the `belt` family's `noauto` control fails 337.
 - F3. [C] So the pickup's belt branch always calls `BeltPlace`, and the column search in it decides: `ItemAutoBeltTest` returned 1 for each of the 1 173 type-4 items with an Items row in family `autobelt`, `autobelt` set or not, and ends at the error routine otherwise; the code holds the call, `test eax, eax`, a `je` and the `BeltPlace` call (je).
@@ -643,7 +649,7 @@ K3. Every frame with frame mod 1500 = 0, for acts 0..4: ActExpiredItemsFree, the
 | How it got to the ground | Item data `+0x24` | In a room that stays active |
 |---|---|---|
 | `ItemCreate`: a monster's or chest's drop, `DropGoldPile` | 0 (zeroed, no writer on the path) | never swept |
-| `ItemPlaceOnGround`: a player's drop, an overflow, `DropGoldAmount`, NPC menus, the cube's | `ItemGroundExpiry` | freed at the first multiple of 1 500 at or past it |
+| `ItemPlaceOnGround`: `CursorDrop`, `BeltOverflow`, `CorpseOverflowDrop`, `DropGoldAmount`, `NPC_MenuAction` (×3), `CubeDropEmptied`, `QUESTS_GiveItem`, `DropEar`, `PLAYER_CorpseCreate`, `TargetBeltItemToGround` | `ItemGroundExpiry` | freed at the first multiple of 1 500 at or past it |
 | Restored from a record: `saved` is `ItemGroundExpiry` at the save's frame, not the old `+0x24`, for any of the above | `max(saved, frame + 15000)`, 0 stays 0 | as above |
 
 Step notes:
@@ -657,7 +663,7 @@ Step notes:
 - K3. [C] So 15 000 frames is 10 minutes at 25 a second, and the free falls up to 1 499 frames later: 35 logged sweeps all at multiples of 1 500, 26 frees with lags 0..1 322, every due listed item freed. [I] A held item keeps its old `+0x24`, unread: only a room's list is swept, and a new drop overwrites it.
 - Row 1. [C] **Live: a drop made through `DropCreateItem` has `+0x24 = 0` at creation, 27 of 27**, after `ItemCreate`, and five of them (ids 58, 64, 65, 66, 67, frames 2 698..5 013) were listed in every sweep dump from the first after their creation to the last (frame 22 500), 12 to 14 dumps each, `+0x24 = 0` every time, none freed: 79 sightings. Scope: this path, the 27 creations and the 5 items followed. The log does not tell a monster's drop from a chest's, and the session's source was kills.
 - Row 1. [I] **"Never swept" stays the reading**: a longer life than that session, `DropGoldPile`, and any writer the scan's form misses (`ItemCopy`, a block copy; `ItemCreate`'s deeper chains) were not followed. `ItemCreate` goes through `SUnitCreate`, whose item data is zeroed, and neither calls `ItemGroundExpiry`.
-- Row 2. [C] The placement and the expiry's write, K1. Its callers: 12 rel32 call sites, no other, no abs32, by the raw scan. [C] (`ItemPlaceOnGround`, `static.txt`)
+- Row 2. [C] The placement and the expiry's write, K1. [C] `ItemPlaceOnGround` has 12 direct `call` sites in 10 functions, no jump or pointer, by the raw scan: `CursorDrop`, the two overflows `BeltOverflow` and `CorpseOverflowDrop`, `DropGoldAmount`, `NPC_MenuAction` three times, `CubeDropEmptied`, `QUESTS_GiveItem`, `DropEar`, `PLAYER_CorpseCreate` and `TargetBeltItemToGround`. (`ItemPlaceOnGround`, `CursorDrop`, `BeltOverflow`, `CorpseOverflowDrop`, `DropGoldAmount`, `NPC_MenuAction`, `CubeDropEmptied`, `QUESTS_GiveItem`, `DropEar`, `PLAYER_CorpseCreate`, `TargetBeltItemToGround`, `static.txt`) [I] What each caller drops is the callers' reading.
 - Row 3. [C] **Live: the restore's write, 40 of 40**: the item's `+0x24` is `frame + 15000` in 26 (qualities 1, 2, 3: `saved` below the limit) and the saved word in 14 (the items of `+30000` or `+45000`). Scope: restores in the town (36 at frame 4 678) and the City of the Damned (4 at frame 4 131).
 - Row 3. [I] **Not observed: a saved word of 0 ("0 stays 0") and `saved` equal to the limit.** No quest base or zero-expiry item was saved.
 - Row 3. [C] **Live: `InactiveItemSave`'s saved word is `ItemGroundExpiry(item, frame)` computed afresh, 45 of 45**, not the old `+0x24`: monster drops with `+0x24` 0 (a City monster drop, 1 case) and player drops with `+0x24` set (44) alike. So a player's drop is lengthened too.

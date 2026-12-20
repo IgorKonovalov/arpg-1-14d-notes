@@ -313,15 +313,9 @@ Step notes:
   mode and state 85 (life: +74 1 424, capped 10 657, −74 1 082, no 74 41 556; mana: regenerated 48 433, under state 85
   6 286; stamina in modes 1, 3, 4, 5, 7, 9 and 19, with and without `staminarecoverybonus`).
 - E2. [C] **The sign of stat 74.** The tick adds stat 74 whatever its sign: a positive value (potions) heals up to
-  the maximum, and a negative one (poison: 1 082 ticks on `StatsPalC`, Act III and Act II fields) bleeds the player,
-  `hp + stat 74`.
-- E2. [I] **The floor at 256** (one life point): a poisoned or wounded player's tick never takes life below 256, so
-  poison and open wounds cannot kill a player. No poisoned tick reached it: 0 floored in 1 431 poisoned ticks of
-  the second shortfalls run (none), and open wounds never hit the player. The count is
-  final: on the staged route (a 30-life character kept alive in Normal by flat damage reduction) the
-  stock items that give it also regenerate life or resist and shorten poison; a character with more life drained to
-  the floor by poison alone was not tried, so this is no stock-data limit, and that route is out of the plan.
-  When their list ends (§ C) the stat leaves the cache and the tick stops changing life.
+  the maximum, and a negative one (poison: 1 082 ticks on `StatsPalC`, Act III and Act II fields; open wounds on a
+  player: 24 applications of state 62 for 200 frames, 3 new and 21 refreshes, 1 857 ticks checked) bleeds the player, `hp + stat 74`.
+
 - E3. [C] **The `b ≥ 1000` exception in mode 3.** All stamina ticks of the two runs equal E3 (54 719, 27 192), and with `staminarecoverybonus` at 1000 or more (the
   stamina shrine's bonus, § G, operated twice) a player in mode 3 gained stamina in 4 326
   ticks where a reading without the exception writes nothing.
@@ -382,8 +376,8 @@ Step notes:
 
 - F3. [C] **`0x10000` passes a player only in the caster's party.** In the two-client run a Paladin's Might
   (`aurafilter` `0x12003`) passed the filter for the other player 16 times while the two shared a party, and was refused
-  17 times with neither partied and 28 times with the two hostile. Scope: one aura of the `0x12003` group, outside town;
-  the offensive auras (`0x8000`) were not run.
+  17 times with neither partied and 28 times with the two hostile. Scope: one aura of the `0x12003` group, outside town.
+
 - F3. [C] In the Skills table no row has an `aurastat` after a blank one (79 rows with one); the six stats with no
   calc are the `progressive_*` skills', the one calc with no stat is Holy Shield's (a full-table check).
  [I] A run stops at the first blank `aurastat`, and a 0 value is never written, so an

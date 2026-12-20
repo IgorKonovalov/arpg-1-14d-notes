@@ -194,6 +194,8 @@ B1. MissileCreate(game, p) → missile:                                [I] (all 
 - B1. **The `LevRange` term is `LevRange · lvl`, with no `− 1`.** 271 `blaze` creations (row 67, `LevRange` 25, `Range`
   90) at level 2, made by Blaze while the Sorceress walks, each have range and frames left `25 · 2 + 90` = 140;
   `LevRange · (lvl − 1) + Range` would give 115. [C]
+- B1. **The `VelLev` term is `(VelLev · lvl) ÷ 8`, with no `− 1`**: emulated at levels above 1, where the `− 1`
+  reading fails in 853 cases, and separated live at level 1 on 3 `spike1` creations (Missiles row 7, `Vel` 10, `VelLev`
 - B1. Integer semantics: `VelLev` and `Vel` are unsigned bytes and `lvl` the block's dword; `VelLev · lvl` is a 32-bit
   signed product and `÷ 8` truncates toward zero; the slow scaling reads stat 161 as the state-87 list's base stat at
   layer 0, and it and the 75 % scaling are 32-bit products before a signed `÷ 100` toward zero. [C]
@@ -393,9 +395,6 @@ D4. PathVelocityStep(path, k):                                       [C] (all of
 - D2. A player's missile ends as soon as the player stands in town; a monster's only with `SrcTown`; any missile in a
   town room without `Town`. Entries 4 and 38..52 of the do table are null, used by no stock row. [I]
 
-- D3. A cell word with bit 0 or 2 at the missile's own cell frees it **without** the hit function (no explosion); a
-  crossed cell with bit 2 but no unit runs the end-of-life hit. `PathCellCollision` is the path's cached
-  `CollisionTest(room, x, y, size, 0x7FFF)` at its point. [I]
 - D4. **Motion, measured.** In 11 413 logged frames of 493 followed missiles the velocity took `Accel` on every fifth
   path step (278 fifth steps over 1 657 accelerating steps), was capped at `MaxVel << 8` with the acceleration
   stopping (60 caps), and the position moved by the step on both 16.16 axes; the frames left fell by 1 per

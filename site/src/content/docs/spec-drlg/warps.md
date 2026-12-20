@@ -179,7 +179,7 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
 
 | Pick | Choice | Position by choice | Tag |
 |---|---|---|---|
-| `LinkAnchor` | none, no draw | `(Levels OffsetX, Levels OffsetY)` | [C] |
+| `LinkAnchor` | none (`B.dir[i]` stays −1), no draw | `(Levels OffsetX, Levels OffsetY)` | [C] |
 | `LinkPick` | cycle 4 | 0 `(P.x − 16, P.y + P.h)`; 1 `(P.x − w, P.y − 16)`; 2 `(P.x + P.w − w + 16, P.y − h)`; 3 `(P.x + P.w, P.y + P.h − h + 16)` | [C] |
 | `LinkPick` | cycle 8 | 0 `(P.x − 8 − w÷2, P.y + P.h)`; 1 `(P.x + w÷2 + 8, P.y + P.h)`; 2 `(P.x − w, P.y − h÷2 − 8)`; 3 `(P.x − w, P.y + h÷2 + 8)`; 4 `(P.x − 8 − w÷2, P.y − h)`; 5 `(P.x + w÷2 + 8, P.y − h)`; 6 `(P.x + P.w, P.y − h÷2 − 8)`; 7 `(P.x + P.w, P.y + h÷2 + 8)` | [C] |
 | `LinkPick` | `d ← lo & 3`, then `f ← lo & 1` (two draws); next `(d, f) ← ((d + f) mod 4, (f + 1) mod 2)` until back at `(dir0, flip0)` | `f` 1: 0 `(P.x, P.y + P.h)`; 1 `(P.x − w, P.y + 8)`; 2 `(P.x + P.w − w, P.y − h)`; 3 `(P.x + P.w, P.y + P.h − h − 8)`. `f` 0: 0 `(P.x + P.w − w, P.y + P.h)`; 1 `(P.x − w, P.y + P.h − h − 8)`; 2 `(P.x, P.y − h)`; 3 `(P.x + P.w, P.y + 8)` | [C]; (0, 1) and (2, 0) placed, never kept (B2 note) |
@@ -187,7 +187,6 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
 | `LinkPickFixed` (Tamoe Highland) | `d` 0, no draw | `(P.x, P.y + P.h)` | [C] |
 | `LinkPick` (Rocky Waste) | first `d ← (lo & 1) + 1`, then the other of 1, 2 | 1 `(P.x − w, P.y)`; 2 `(P.x, P.y − h)` | [C] |
 | `LinkPick` (Valley of Snakes) | cycle 8 | 0, 1 `(P.x, P.y + P.h)`; 2, 3 `(P.x − w, P.y)`; 4, 5 `(P.x, P.y − h)`; 6, 7 `(P.x + P.w, P.y)` | [C] |
-| `LinkPick` (Outer Steppes) | `d` 3; a draw on every call | `lo & 1` = 1: `(P.x + P.w, P.y + P.h − h + 8)`, flag; `lo & 1` = 0: `(P.x + P.w, P.y − 8)`, flag | [C] |
 | `LinkPick` (Rigid Highlands) | `b ← lo & 1` on every call | size 64×160 (`b` 0) or 160×64; `(P.x − w, P.y + P.h − h − 16)` | [C] |
 | `LinkPick` (Arreat Plateau) | first `b ← lo & 1`, then the other value | size as above; `(P.x + T[k].dx, P.y + T[k].dy)`, `k = b + 2·dir[a]`, `T` = `g_LinkArreatOffsets` (Constants); the anchor is Rigid Highlands, so `dir[a]` is Rigid's `b` | [C] |
 | `LinkPick` (Tundra Wastelands) | `b ← lo & 1` on every call | size as above; `(Levels OffsetX, Levels OffsetY)` | [C] |
@@ -195,6 +194,16 @@ means: first call `d ← Step(B.seed) & (n − 1)`, then `d ← (d + 1) mod n` u
 - B2. [C] Blood Moor, Rigid Highlands and Arreat Plateau overwrite the `Levels` size of their entry; see
   Levels § Outdoor sizes from the link picks.
   Tundra Wastelands (117) ended on `b` 0 in 9 checked builds.
+- B2. [C] **`LinkAnchor` leaves `B.dir[i] = −1`.** `LevelLinkBuild` initializes all 15 slots of `B.dir` (`B+0xFC`) and
+  `B.dir0` (`B+0x138`) to `−1`; `LinkAnchor` leaves `B.dir0[i]`
+  unchanged on `B.dir0[i] = −1` and copies `B.dir[i] ← B.dir0[i]`, so `B.dir[i]` stays `−1` (never `0`) and
+  matches none of `g_LinkOutdoorFlags`'s `0..3` direction pairs in `LinkOutdoorFlags`.
+
+- B2. [I] **A second Outer Steppes pick replaces `g_LinkPickOutdoorFlag`.** writes to `g_LinkPickOutdoorFlag` with
+  `mov`, not `or`, so a second call on retry or backtrack overwrites the global with the new draw's single bit before
+  `ActLinkAct4` ORs it into level 104's outdoor data. Unreached on stock data: has only anchor
+  103 at slot 0 and Outer Steppes 104 at slot 1, and `LinkCheckAct4A` skips `j = anchor = 0`, so slot 1 is never rejected
+  or backtracked into.
 
 **B3. The validators.** `overlap` is the test of [maze.md § B](../maze/#b-primitives) step B2.
 
